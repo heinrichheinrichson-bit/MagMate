@@ -54,6 +54,7 @@ class MagMate(tk.Tk):
         self.stock_category = tk.StringVar(value="Alle Kategorien")
         self.stock_archive = tk.BooleanVar()
         self.selected_id = None
+        self.selected_place = None
         self.style = ttk.Style(self)
         self.style.theme_use("clam")
         self.style.configure("TCombobox", padding=5, font=("Segoe UI", 10))
@@ -76,13 +77,13 @@ class MagMate(tk.Tk):
         nav = tk.Frame(self.rail, bg=DARK)
         nav.pack(fill="both", expand=True, padx=11)
         self.nav = {}
-        for key in ("Übersicht", "Lager", "Nachschub", "Buchungsverlauf"):
+        for key in ("Übersicht", "Lager", "Lagerplätze", "Nachschub", "Buchungsverlauf"):
             self.nav[key] = self.nav_button(nav, key)
         self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(17, 3))
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.0", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.1", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -125,13 +126,18 @@ class MagMate(tk.Tk):
 
     def render(self):
         for key, button in self.nav.items():
-            button.configure(bg=ACTIVE if key == self.current else DARK, fg=MINT if key == self.current else "#d0e4e2")
+            selected = key == self.current or (key == "Nachschub" and self.current == "Intern auffüllen")
+            button.configure(bg=ACTIVE if selected else DARK, fg=MINT if selected else "#d0e4e2")
         for child in self.content.winfo_children():
             child.destroy()
         if self.current == "Übersicht":
             self.home()
         elif self.current in ("Lager", "Nachschub"):
             self.inventory()
+        elif self.current == "Lagerplätze":
+            self.locations_page()
+        elif self.current == "Intern auffüllen":
+            self.internal_page()
         elif self.current == "Buchungsverlauf":
             self.history()
         else:
@@ -164,23 +170,24 @@ class MagMate(tk.Tk):
         stats.pack(fill="x", pady=(0, 12))
         for column, (count, label, page) in enumerate([
             (len(active), "Aktive Varianten", "Lager"),
-            (len(reorder), "Nachschub nötig", "Nachschub"),
-            (len({row['shelf'] for row in active}), "Belegte Regalfächer", "Lager"),
+            (len(reorder), "Beim Lieferanten", "Nachschub"),
+            (len(self.store.internal_needs()), "Intern auffüllen", "Intern auffüllen"),
+            (len(self.store.places()), "Lagerplätze", "Lagerplätze"),
         ]):
             stats.grid_columnconfigure(column, weight=1, uniform="metric")
             metric = self.card(stats)
-            metric.grid(row=0, column=column, sticky="nsew", padx=(0, 8 if column < 2 else 0))
+            metric.grid(row=0, column=column, sticky="nsew", padx=(0, 8 if column < 3 else 0))
             self.text(metric, str(count), 23, "bold", WHITE, GREEN).pack(anchor="w", padx=13, pady=(5, 0))
             self.button(metric, label, lambda name=page: self.show(name), WHITE, INK).pack(anchor="w", padx=3, pady=(0, 4))
         panel = self.card(self.content)
         panel.pack(fill="both", expand=True)
         title = tk.Frame(panel, bg=WHITE)
         title.pack(fill="x", padx=12, pady=(7, 4))
-        self.text(title, "Nachschubbedarf", 15, "bold", WHITE).pack(side="left")
+        self.text(title, "Nachbestellen beim Lieferanten", 15, "bold", WHITE).pack(side="left")
         self.button(title, "Zur Nachschubliste", lambda: self.show("Nachschub")).pack(side="right")
         if reorder:
-            self.make_table(panel, [("item","Artikel / Variante",270),("shelf","Regalfach",125),("qty","Auf Lager",90),
-                                    ("proposal","Nachfüllen",100)], [
+            self.make_table(panel, [("item","Artikel / Variante",270),("shelf","Regalfach",125),("qty","Gesamtbestand",105),
+                                    ("proposal","Bestellen",100)], [
                 (str(row["id"]), (f'{row["name"]} · {row["label"]}', row["shelf"], row["quantity"], need(row)), "low")
                 for row in reorder], on_open=self.open_stock).pack(fill="both", expand=True, padx=10, pady=(0, 10))
         else:
@@ -216,7 +223,8 @@ class MagMate(tk.Tk):
         self.selected_id = row_id
         self.update_stock_table()
 
-    def open_stock(self, row_id):
+    def open_stock(self, row_id, place_id=None):
+        self.selected_place = place_id
         self.stock_search.set("")
         self.stock_category.set("Alle Kategorien")
         self.stock_archive.set(False)
@@ -226,8 +234,8 @@ class MagMate(tk.Tk):
     def inventory(self):
         is_reorder = self.current == "Nachschub"
         if is_reorder:
-            self.heading("Nachschub", "Varianten am oder unter dem Meldebestand.",
-                         [("QR-Etiketten", self.print_dialog, False)])
+            self.heading("Lieferantennachschub", "Gesamtbestand über alle Plätze als Basis für Bestellvorschläge.",
+                         [("Intern auffüllen", lambda: self.show("Intern auffüllen"), True)])
         else:
             self.heading("Lager", "Artikel, Varianten und Bestände verwalten.",
                          [("QR-Etiketten", self.print_dialog, False), ("Neuer Artikel", lambda: self.edit_form("new"), True)])
@@ -252,8 +260,8 @@ class MagMate(tk.Tk):
         content.grid_columnconfigure(0, weight=1)
         content.grid_rowconfigure(0, weight=1)
         shell.grid(row=0, column=0, sticky="nsew")
-        columns = [("article","Artikel / Variante",115),("shelf","Fach",85),("qty","Auf Lager",68)]
-        columns.append(("action","Nachfüllen" if is_reorder else "Status",83))
+        columns = [("article","Artikel / Variante",115),("shelf","Platzcode",85),("qty","Gesamt",68)]
+        columns.append(("action","Bestellen" if is_reorder else "Status",83))
         table = self.make_table(shell, columns, (), on_open=self.show_stock)
         table.pack(fill="both", expand=True, padx=1, pady=1)
         self.stock_tree = table.tree
@@ -315,15 +323,23 @@ class MagMate(tk.Tk):
         header = self.text(self.detail, row["name"], 16, "bold", WHITE, wraplength=199)
         header.pack(fill="x", padx=12, pady=(12, 2))
         self.text(self.detail, f'{row["label"]}  ·  {row["category"]}', 10, bg=WHITE, fg=MUTED, wraplength=199).pack(fill="x", padx=12)
-        for title, key in (("Auf Lager", "quantity"), ("Meldebestand", "threshold"), ("Auffüllziel", "target")):
+        for title, key in (("Gesamtbestand", "quantity"), ("Meldebestand gesamt", "threshold"), ("Auffüllziel gesamt", "target")):
             line = tk.Frame(self.detail, bg=WHITE)
             line.pack(fill="x", padx=12, pady=(4, 0))
             self.text(line, title, 10, bg=WHITE, fg=MUTED).pack(side="left")
             self.text(line, str(row[key]), 12, "bold", WHITE, GREEN).pack(side="right")
-        status = "Archiviert" if row["archived"] else f"{need(row)} nachfüllen" if low(row) else "Bestand in Ordnung"
+        status = "Archiviert" if row["archived"] else f"{need(row)} extern bestellen" if low(row) else "Bestand in Ordnung"
         self.text(self.detail, status, 10, "bold", AMBER if low(row) else "#e3f3eb", GOLD if low(row) else GREEN,
                   padx=7, pady=4).pack(fill="x", padx=12, pady=7)
-        self.text(self.detail, f'{row["shelf"]} · {row["code"]}', 9, bg=WHITE, fg=MUTED).pack(fill="x", padx=12, pady=(0, 5))
+        self.text(self.detail, row["code"], 9, bg=WHITE, fg=MUTED).pack(fill="x", padx=12, pady=(0, 5))
+        self.text(self.detail, "Bestand je Lagerplatz", 11, "bold", WHITE).pack(anchor="w", padx=12, pady=(10, 3))
+        for place in self.store.locations(row["id"]):
+            place_text = f'{place["hall"]} · {place["name"]}  |  {place["quantity"]}'
+            if place["threshold"] is not None and place["role"] == "Ausgabeplatz":
+                place_text += f'\nMeldebestand {place["threshold"]} · Ziel {place["target"]}'
+            self.text(self.detail, place_text, 9, bg=WHITE, fg=MUTED, wraplength=197).pack(anchor="w", padx=12, pady=3)
+
+
         def action(label, command, primary=False):
             self.button(self.detail, label, command, GREEN if primary else "#eff5f2",
                         WHITE if primary else INK).pack(fill="x", padx=12, pady=(0, 3))
@@ -334,11 +350,14 @@ class MagMate(tk.Tk):
                 pair.grid_columnconfigure(i, weight=1)
                 self.button(pair, kind, lambda k=kind: self.booking(row, k), GREEN if i == 0 else "#eff5f2",
                             WHITE if i == 0 else INK).grid(row=0, column=i, sticky="ew", padx=(0, 4 if i == 0 else 0))
+            action("Umbuchen", lambda: self.transfer_form(row), True)
+            if any(p["role"] == "Ausgabeplatz" for p in self.store.places()):
+                action("Vorrat am Ausgabeplatz", lambda: self.limits_form(row))
             action("Inventurkorrektur", lambda: self.booking(row, "Inventurkorrektur"))
         action("Bearbeiten", lambda: self.edit_form("edit", row))
         if not row["archived"]:
             action("Variante hinzufügen", lambda: self.edit_form("variant", row))
-        action("Etiketten als PDF", lambda: self.labels([row]))
+        action("Etiketten als PDF", lambda: self.labels([row], self.store.locations(row["id"])))
         action("Reaktivieren" if row["archived"] else "Archivieren", lambda: self.archive(row))
 
         def bind_wheel(parent):
@@ -359,24 +378,133 @@ class MagMate(tk.Tk):
         self.search_box.selection_range(0, "end")
 
     def history(self):
-        self.heading("Buchungsverlauf", "Anfangsbestände, Entnahmen, Zugänge und Inventurkorrekturen.")
+        self.heading("Buchungsverlauf", "Bestandsbewegungen und Umbuchungen zwischen Lagerplätzen.")
         search = tk.StringVar()
         entry = tk.Entry(self.content, textvariable=search, font=("Segoe UI", 11), relief="flat",
                          highlightthickness=1, highlightbackground=LINE, highlightcolor=GREEN)
         self.text(self.content, "Nach Artikel, Code oder Buchungsart suchen", 10, fg=MUTED).pack(anchor="w", pady=(0, 4))
         entry.pack(fill="x", ipady=5, pady=(0, 8))
         table = self.make_table(self.content, [("date","Zeitpunkt",135),("item","Artikel / Variante",185),
-            ("type","Buchung",105),("amount","Menge",60),("balance","Bestand",60),("note","Notiz",135)], ())
+            ("type","Buchung",105),("amount","Menge",56),("balance","Gesamt",55),("route","Lagerplatz / Weg",142),("note","Notiz",100)], ())
         table.pack(fill="both", expand=True)
         entries = self.store.movements()
         def refill(_=None):
             text = search.get().strip().casefold()
             self.fill_table(table.tree, [
                 (str(row["id"]), (stamp(row["at"]), f'{row["name"]} · {row["label"]}', row["kind"],
-                                  f'{row["amount"]:+}', row["balance"], row["note"]), "")
-                for row in entries if text in " ".join(row[key] for key in ("name", "label", "code", "kind", "note")).casefold()])
+                                  str(row["amount"]) if row["kind"] == "Umbuchung" else f'{row["amount"]:+}', row["balance"], row["route"], row["note"]), "")
+                for row in entries if text in " ".join(row[key] for key in ("name", "label", "code", "kind", "route", "note")).casefold()])
         entry.bind("<KeyRelease>", refill)
         refill()
+
+    def locations_page(self):
+        self.heading("Lagerplätze", "Hauptlager und Ausgabeplätze nach Halle organisieren.",
+                     [("Neuer Lagerplatz", lambda: self.place_form(), True)])
+        places = {place["id"]: place for place in self.store.places()}
+        actions = tk.Frame(self.content, bg=BG)
+        actions.pack(fill="x", pady=(0, 6))
+        self.button(actions, "Alle Platzetiketten als PDF",
+                    lambda: self.labels([], list(places.values()))).pack(side="right")
+        table = self.make_table(self.content, [
+            ("hall", "Halle / Bereich", 120), ("name", "Lagerplatz", 145),
+            ("role", "Typ", 100), ("code", "Platzcode", 115)], [
+            (str(row["id"]), (row["hall"], row["name"], row["role"], row["code"]), "")
+            for row in places.values()
+        ])
+        table.tree.configure(height=5)
+        table.pack(fill="x", pady=(0, 9))
+        panel = self.card(self.content)
+        panel.pack(fill="both", expand=True)
+
+        def show_contents(_=None):
+            for child in panel.winfo_children():
+                child.destroy()
+            selected = table.tree.selection()
+            if not selected:
+                self.text(panel, "Wähle einen Lagerplatz.", bg=WHITE).pack(anchor="w", padx=12, pady=10)
+                return
+            place = places[int(selected[0])]
+            self.selected_place = place["id"]
+            header = tk.Frame(panel, bg=WHITE)
+            header.pack(fill="x", padx=9, pady=6)
+            display = self.place_display(place)
+            self.text(header, display, 12, "bold", WHITE, wraplength=335).pack(side="left")
+            self.button(header, "Bearbeiten", lambda: self.place_form(place)).pack(side="right")
+            self.button(header, "Platzetikett", lambda: self.labels([], [place])).pack(side="right")
+            records = self.store.contents(place["id"])
+            if not records:
+                self.text(panel, "Dieser Platz ist leer.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=12, pady=7)
+                return
+            self.make_table(panel, [("item", "Artikel / Variante", 145), ("qty", "Vor Ort", 65),
+                ("min", "Meldebestand vor Ort", 125), ("target", "Auffüllziel vor Ort", 118)],
+                [(str(row["id"]), (f'{row["name"]} · {row["label"]}', row["quantity"],
+                   row["threshold"] if row["threshold"] is not None else "–",
+                   row["target"] if row["target"] is not None else "–"), "") for row in records],
+                on_open=lambda variant_id: self.open_stock(variant_id, place["id"])).pack(fill="both", expand=True, padx=9, pady=(0, 9))
+
+        ids = table.tree.get_children()
+        if ids:
+            selected = str(self.selected_place)
+            selected = selected if selected in ids else ids[0]
+            table.tree.selection_set(selected)
+            table.tree.see(selected)
+        table.tree.bind("<<TreeviewSelect>>", show_contents)
+        show_contents()
+
+    def place_form(self, item=None):
+        item = dict(item) if item else {}
+        def save():
+            self.selected_place = self.store.save_place(code.get(), name.get(), hall.get(), role.get(), item.get("id"))
+            self.show("Lagerplätze")
+            self.notice.set("Lagerplatz gespeichert.")
+        window, form = self.dialog("Lagerplatz bearbeiten" if item else "Neuer Lagerplatz",
+            "Der Platzcode bleibt nach dem Speichern dauerhaft mit dem QR-Etikett verbunden.",
+            "Speichern", save)
+        name, first = self.field(form, "Lagerplatzname", item.get("name", ""), row=0)
+        halls = sorted({p["hall"] for p in self.store.places()}, key=str.casefold)
+        hall, _ = self.field(form, "Halle oder Bereich", item.get("hall", ""), options=halls, row=1)
+        code, code_field = self.field(form, "Platzcode, etwa H2-A01", item.get("code", ""), row=2)
+        if item:
+            code_field.configure(state="readonly")
+        role, role_field = self.field(form, "Typ", item.get("role", "Ausgabeplatz"),
+                                      options=("Hauptlager", "Ausgabeplatz"), row=3)
+        role_field.configure(state="readonly")
+        self.open_dialog(window, first)
+
+    def internal_page(self):
+        self.heading("Intern auffüllen", "Ausgabeplätze mit Nachschubbedarf aus dem Hauptlager.",
+                     [("Zum Lieferantennachschub", lambda: self.show("Nachschub"), False)])
+        needs = self.store.internal_needs()
+        if not needs:
+            self.text(self.content, "Keine Ausgabeplätze am oder unter dem lokalen Meldebestand.",
+                      fg=MUTED).pack(anchor="w")
+            return
+
+        def open_transfer(key):
+            row = needs[key]
+            if not row["main_quantity"]:
+                messagebox.showinfo("Intern auffüllen", "Im Hauptlager ist aktuell kein Bestand verfügbar.", parent=self)
+                return
+            item = self.store.one(row["id"])
+            self.transfer_form(item, row["place_id"], need(row))
+
+        table = self.make_table(self.content, [
+            ("item", "Artikel / Variante", 145), ("place", "Ausgabeplatz", 180),
+            ("qty", "Vor Ort", 60), ("need", "Bis Ziel", 60), ("available", "Intern verfügbar", 110)
+        ], [(str(index), (f'{row["name"]} · {row["label"]}', f'{row["hall"]} · {row["place_name"]}',
+             row["quantity"], need(row), min(need(row), row["main_quantity"])), "low")
+            for index, row in enumerate(needs)], on_open=open_transfer)
+        table.pack(fill="both", expand=True)
+        table.tree.selection_set("0")
+
+        def selected_transfer():
+            selected = table.tree.selection()
+            if selected:
+                open_transfer(int(selected[0]))
+        footer = tk.Frame(self.content, bg=BG)
+        footer.pack(fill="x", pady=(8, 0))
+        self.button(footer, "Auswahl umbuchen", selected_transfer, GREEN, WHITE).pack(side="right")
+
 
     def placeholder(self):
         self.heading(self.current, "Geplantes Modul")
@@ -460,7 +588,7 @@ class MagMate(tk.Tk):
         def save():
             if editing:
                 self.store.edit(item["id"], name.get(), category.get(), label.get(),
-                                shelf.get(), minimum.get(), target.get())
+                                minimum.get(), target.get())
                 self.selected_id = item["id"]
             else:
                 ids = self.store.add(name.get() if name else "", category.get() if category else "",
@@ -481,26 +609,109 @@ class MagMate(tk.Tk):
             category, _ = self.field(form, "Kategorie auswählen oder eingeben", item.get("category", ""), options=categories, row=1)
             row = 2
         label, variant_entry = self.field(form, "Variante / Größe" if editing else "Varianten / Größen", item.get("label", "") if editing else "", row=row)
-        shelf, _ = self.field(form, "Regalfach, etwa B-04", item.get("shelf", ""), row=row+1)
-        minimum, _ = self.field(form, "Meldebestand", str(item.get("threshold", 4)), row=row+2, column=0, span=1)
-        target, _ = self.field(form, "Auffüllziel", str(item.get("target", 12)), row=row+2, column=1, span=1)
+        if not editing:
+            locations = self.store.locations(item["id"]) if adding_variant else []
+            codes = [place["code"] for place in self.store.places()]
+            shelf, _ = self.field(form, "Lagerplatz auswählen oder neuen Fachcode eingeben",
+                                  locations[0]["code"] if locations else "", options=codes, row=row+1)
+        minimum, _ = self.field(form, "Meldebestand gesamt", str(item.get("threshold", 4)), row=row+2, column=0, span=1)
+        target, _ = self.field(form, "Auffüllziel gesamt", str(item.get("target", 12)), row=row+2, column=1, span=1)
         if not editing:
             start, _ = self.field(form, "Anfangsbestand je Variante", "0", row=row+3)
         self.open_dialog(window, focus or variant_entry)
 
+    @staticmethod
+    def place_display(place):
+        return f'{place["hall"]} · {place["name"]} ({place["code"]})'
+
+    def place_choices(self, places, quantities=None):
+        return {
+            self.place_display(place) + (f'  |  {quantities.get(place["id"], 0)} vor Ort' if quantities is not None else ""):
+            place["id"] for place in places
+        }
+
     def booking(self, item, kind):
+        assigned = {p["id"]: p["quantity"] for p in self.store.locations(item["id"])}
+        choices = self.place_choices(self.store.places(), assigned)
+        if kind == "Entnahme":
+            choices = {name: place_id for name, place_id in choices.items() if assigned.get(place_id, 0) > 0}
+        if not choices:
+            messagebox.showinfo(kind, "An keinem Lagerplatz ist Bestand verfügbar.", parent=self)
+            return
+        chosen = next((name for name, place_id in choices.items() if place_id == self.selected_place),
+                      next(iter(choices)) if len(choices) == 1 else "")
         def save():
-            balance = self.store.book(item["id"], kind, amount.get(), note.get())
+            if place.get() not in choices:
+                raise ValueError("Bitte einen Lagerplatz auswählen.")
+            balance = self.store.book(item["id"], kind, amount.get(), note.get(), choices[place.get()])
             self.selected_id = item["id"]
             self.render()
-            self.notice.set(f"{kind} gebucht · {balance} auf Lager")
-        window, form = self.dialog(kind, f'{item["name"]} · {item["label"]}   |   Auf Lager: {item["quantity"]}', "Buchen", save)
+            self.notice.set(f"{kind} gebucht · Gesamtbestand {balance}")
+        window, form = self.dialog(kind, f'{item["name"]} · {item["label"]}  |  Gesamtbestand {item["quantity"]}', "Buchen", save)
+        place, choice = self.field(form, "Lagerplatz", chosen, options=list(choices), row=0)
+        choice.configure(state="readonly")
         correction = kind == "Inventurkorrektur"
-        amount, entry = self.field(form, "Gezählter Bestand" if correction else "Menge",
-                                   str(item["quantity"]) if correction else "1", row=0)
-        note, _ = self.field(form, "Grund für die Korrektur" if correction else "Notiz (optional)", row=1)
-        self.open_dialog(window, entry)
+        amount, entry = self.field(form, "Gezählter Bestand am Platz" if correction else "Menge",
+                                   str(assigned.get(choices.get(chosen), 0)) if correction and chosen else "" if correction else "1", row=1)
+        if correction:
+            choice.bind("<<ComboboxSelected>>", lambda _: amount.set(str(assigned.get(choices[place.get()], 0))))
+        note, _ = self.field(form, "Grund für die Korrektur" if correction else "Notiz (optional)", row=2)
+        self.open_dialog(window, entry if chosen else choice)
         entry.selection_range(0, "end")
+
+    def transfer_form(self, item, destination_id=None, suggested=None):
+        stock = {p["id"]: p["quantity"] for p in self.store.locations(item["id"]) if p["quantity"] and p["id"] != destination_id
+                 and (destination_id is None or p["role"] == "Hauptlager")}
+        places = self.store.places()
+        sources = self.place_choices([p for p in places if p["id"] in stock], stock)
+        targets = self.place_choices(places)
+        if not sources or len(targets) < 2:
+            messagebox.showinfo("Umbuchen", "Es braucht einen verfügbaren Quellbestand und einen zweiten Lagerplatz.", parent=self)
+            return
+        def save():
+            if source.get() not in sources or target.get() not in targets:
+                raise ValueError("Bitte Quelle und Ziel auswählen.")
+            self.store.transfer(item["id"], sources[source.get()], targets[target.get()], amount.get(), note.get())
+            self.render()
+            self.notice.set("Umbuchung gespeichert.")
+        window, form = self.dialog("Umbuchen", f'{item["name"]} · {item["label"]}', "Umbuchen", save)
+        source_name = next(iter(sources)) if len(sources) == 1 else ""
+        dest_name = next((name for name, place_id in targets.items() if place_id == destination_id), "")
+        source, source_field = self.field(form, "Quelle", source_name, options=list(sources), row=0)
+        target, target_field = self.field(form, "Ziel", dest_name, options=list(targets), row=1)
+        source_field.configure(state="readonly")
+        target_field.configure(state="readonly")
+        amount, entry = self.field(form, "Menge", str(min(suggested, stock[sources[source_name]]))
+                                   if suggested and source_name else "", row=2)
+        if suggested:
+            source_field.bind("<<ComboboxSelected>>", lambda _: amount.set(str(min(suggested, stock[sources[source.get()]]))))
+        note, _ = self.field(form, "Notiz (optional)", row=3)
+        self.open_dialog(window, source_field if not source_name else target_field if not dest_name else entry)
+
+    def limits_form(self, item):
+        choices = self.place_choices([p for p in self.store.places() if p["role"] == "Ausgabeplatz"])
+        current = {p["id"]: p for p in self.store.locations(item["id"])}
+        def save():
+            if place.get() not in choices:
+                raise ValueError("Bitte einen Ausgabeplatz wählen.")
+            self.store.local_limits(item["id"], choices[place.get()], threshold.get(), target.get())
+            self.render()
+            self.notice.set("Vorrat am Ausgabeplatz gespeichert.")
+        window, form = self.dialog("Vorrat am Ausgabeplatz",
+                                   "Leere Grenzwerte schalten den internen Vorschlag für diesen Platz aus.",
+                                   "Speichern", save)
+        place, selector = self.field(form, "Ausgabeplatz", next(iter(choices)) if len(choices) == 1 else "",
+                                     options=list(choices), row=0)
+        selector.configure(state="readonly")
+        threshold, first = self.field(form, "Meldebestand am Platz", row=1, column=0, span=1)
+        target, _ = self.field(form, "Auffüllziel am Platz", row=1, column=1, span=1)
+        def load(_=None):
+            location = current.get(choices.get(place.get()))
+            threshold.set("" if location is None or location["threshold"] is None else location["threshold"])
+            target.set("" if location is None or location["target"] is None else location["target"])
+        selector.bind("<<ComboboxSelected>>", load)
+        load()
+        self.open_dialog(window, first if place.get() else selector)
 
     def archive(self, item):
         archived = not item["archived"]
@@ -519,17 +730,17 @@ class MagMate(tk.Tk):
         active = [row for row in self.store.variants() if not row["archived"]]
         if self.current == "Nachschub":
             active = [row for row in active if low(row)]
-        self.labels(active)
+        self.labels(active, self.store.places())
 
-    def labels(self, items):
-        if not items:
+    def labels(self, items, places=()):
+        if not items and not places:
             messagebox.showinfo("QR-Etiketten", "Es sind keine Artikel für den Export vorhanden.", parent=self)
             return
         path = filedialog.asksaveasfilename(parent=self, title="QR-Etiketten speichern",
                     initialfile="MagMate-QR-Etiketten.pdf", defaultextension=".pdf", filetypes=[("PDF", "*.pdf")])
         if path:
             try:
-                export_labels(Path(path), items)
+                export_labels(Path(path), items, places)
                 self.notice.set("QR-Etiketten als PDF gespeichert.")
             except (OSError, ValueError) as problem:
                 messagebox.showerror("PDF konnte nicht gespeichert werden", str(problem), parent=self)

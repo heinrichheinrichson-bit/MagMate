@@ -32,8 +32,34 @@ CREATE TABLE IF NOT EXISTS movement (
     balance INTEGER NOT NULL, note TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS place (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    hall TEXT NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('Hauptlager', 'Ausgabeplatz'))
+);
+CREATE TABLE IF NOT EXISTS placement (
+    variant_id INTEGER NOT NULL REFERENCES variant(id),
+    place_id INTEGER NOT NULL REFERENCES place(id),
+    quantity INTEGER NOT NULL CHECK(quantity >= 0),
+    threshold INTEGER CHECK(threshold >= 0),
+    target INTEGER,
+    CHECK ((threshold IS NULL AND target IS NULL) OR (threshold IS NOT NULL AND target IS NOT NULL AND target > threshold)),
+    PRIMARY KEY (variant_id, place_id)
+);
+CREATE TABLE IF NOT EXISTS movement_place (
+    movement_id INTEGER PRIMARY KEY REFERENCES movement(id),
+    route TEXT NOT NULL
+);
 """
-SELECT = """SELECT variant.*, product.name, product.category
+SELECT = """SELECT variant.id, variant.product_id, variant.label, variant.code, variant.quantity,
+            variant.threshold, variant.target, variant.archived, product.name, product.category,
+            COALESCE((SELECT group_concat(place.code, ' · ') FROM placement
+                      JOIN place ON place.id=placement.place_id
+                      WHERE placement.variant_id=variant.id AND placement.quantity > 0),
+                     (SELECT place.code FROM placement JOIN place ON place.id=placement.place_id
+                      WHERE placement.variant_id=variant.id ORDER BY place.id LIMIT 1), '') AS shelf
             FROM variant JOIN product ON product.id=variant.product_id"""
 MAX = 999999
 
@@ -70,7 +96,8 @@ class Store:
         with self.connect() as db:
             db.executescript(SCHEMA)
             db.execute("BEGIN IMMEDIATE")
-            if db.execute("INSERT OR IGNORE INTO settings VALUES ('initialisiert')").rowcount:
+            fresh = db.execute("INSERT OR IGNORE INTO settings VALUES ('initialisiert')").rowcount
+            if fresh:
                 for group in json.loads(demo_path.read_text(encoding="utf-8")):
                     name, category, shelf, labels, quantities, threshold, target = group
                     product = self._product(db, name, category)
@@ -82,7 +109,25 @@ class Store:
                             (product, label, shelf_code(shelf), code, quantity, threshold, target))
                         if quantity:
                             self._record(db, db.execute("SELECT last_insert_rowid()").fetchone()[0],
-                                         "Anfangsbestand", quantity, quantity, "Demodaten")
+                                         "Anfangsbestand", quantity, quantity, "Demodaten", shelf_code(shelf))
+            if db.execute("INSERT OR IGNORE INTO settings VALUES ('lagerplaetze-1.1')").rowcount:
+                for item in db.execute("SELECT id,shelf,quantity FROM variant").fetchall():
+                    place_id = self._default_place(db, item["shelf"])
+                    db.execute("INSERT INTO placement(variant_id,place_id,quantity) VALUES (?,?,?)",
+                               (item["id"], place_id, item["quantity"]))
+                if fresh:
+                    self._seed_output_place(db)
+
+    def _seed_output_place(self, db):
+        place_id = db.execute("INSERT INTO place(code,name,hall,role) VALUES (?,?,?,?)",
+                              ("FACH-H2-A01", "Ausgabe A01", "Halle 2", "Ausgabeplatz")).lastrowid
+        jacket = db.execute("SELECT id,quantity,shelf FROM variant WHERE code='ART-02-02'").fetchone()
+        source_id = db.execute("SELECT id FROM place WHERE code=?", (jacket["shelf"],)).fetchone()[0]
+        self._set_quantity(db, jacket["id"], source_id, jacket["quantity"] - 1)
+        db.execute("INSERT INTO placement(variant_id,place_id,quantity,threshold,target) VALUES (?,?,1,2,4)",
+                   (jacket["id"], place_id))
+        self._record(db, jacket["id"], "Umbuchung", 1, jacket["quantity"], "Demodaten",
+                     jacket["shelf"] + " → FACH-H2-A01")
 
     @contextmanager
     def connect(self, write=False):
@@ -110,9 +155,79 @@ class Store:
         db.execute("INSERT OR IGNORE INTO product(name,category) VALUES (?,?)", (name, category))
         return db.execute("SELECT id FROM product WHERE name=? AND category=?", (name, category)).fetchone()[0]
 
-    def _record(self, db, row_id, kind, amount, balance, note):
-        db.execute("INSERT INTO movement(variant_id,at,kind,amount,balance,note) VALUES (?,?,?,?,?,?)",
-                   (row_id, datetime.now().astimezone().isoformat(timespec="seconds"), kind, amount, balance, note))
+    def _record(self, db, row_id, kind, amount, balance, note, route=""):
+        movement = db.execute("INSERT INTO movement(variant_id,at,kind,amount,balance,note) VALUES (?,?,?,?,?,?)",
+                   (row_id, datetime.now().astimezone().isoformat(timespec="seconds"), kind, amount, balance, note)).lastrowid
+        if route:
+            db.execute("INSERT INTO movement_place VALUES (?,?)", (movement, route))
+
+    def _default_place(self, db, code):
+        db.execute("INSERT OR IGNORE INTO place(code,name,hall,role) VALUES (?,?,?,?)",
+                   (code, code.removeprefix("FACH-"), "Hauptlager", "Hauptlager"))
+        return db.execute("SELECT id FROM place WHERE code=?", (code,)).fetchone()[0]
+
+    def places(self):
+        with self.connect() as db:
+            return list(db.execute("SELECT * FROM place ORDER BY hall,name,code"))
+
+    def save_place(self, code, name, hall, role, place_id=None):
+        code = shelf_code(code)
+        name, hall = required(name, "Lagerplatzname"), required(hall, "Halle oder Bereich")
+        if role not in ("Hauptlager", "Ausgabeplatz"):
+            raise ValueError("Bitte Hauptlager oder Ausgabeplatz auswählen.")
+        try:
+            with self.connect(write=True) as db:
+                if place_id is None:
+                    return db.execute("INSERT INTO place(code,name,hall,role) VALUES (?,?,?,?)",
+                                      (code, name, hall, role)).lastrowid
+                db.execute("UPDATE place SET name=?,hall=?,role=? WHERE id=?", (name, hall, role, place_id))
+                return place_id
+        except sqlite3.IntegrityError:
+            raise ValueError("Diesen Lagerplatzcode gibt es bereits.") from None
+
+    def locations(self, row_id):
+        with self.connect() as db:
+            return list(db.execute("""SELECT place.*, placement.quantity, placement.threshold, placement.target
+                                      FROM placement JOIN place ON place.id=placement.place_id
+                                      WHERE placement.variant_id=? ORDER BY place.role DESC,place.hall,place.name""", (row_id,)))
+
+    def contents(self, place_id):
+        with self.connect() as db:
+            return list(db.execute("""SELECT variant.id, product.name, variant.label, variant.code,
+                                             placement.quantity, placement.threshold, placement.target
+                                      FROM placement JOIN variant ON variant.id=placement.variant_id
+                                      JOIN product ON product.id=variant.product_id
+                                      WHERE placement.place_id=? AND NOT variant.archived
+                                      ORDER BY product.name,variant.label""", (place_id,)))
+
+    def local_limits(self, row_id, place_id, threshold, target):
+        if not threshold.strip() and not target.strip():
+            threshold = target = None
+        else:
+            threshold, target = self._limits(threshold, target)
+        with self.connect(write=True) as db:
+            place = db.execute("SELECT role FROM place WHERE id=?", (place_id,)).fetchone()
+            row = db.execute("SELECT archived FROM variant WHERE id=?", (row_id,)).fetchone()
+            if place is None or place["role"] != "Ausgabeplatz" or row is None or row["archived"]:
+                raise ValueError("Wähle eine aktive Variante und einen Ausgabeplatz.")
+            db.execute("""INSERT INTO placement(variant_id,place_id,quantity,threshold,target) VALUES (?,?,0,?,?)
+                          ON CONFLICT(variant_id,place_id) DO UPDATE SET threshold=excluded.threshold,target=excluded.target""",
+                       (row_id, place_id, threshold, target))
+
+    def internal_needs(self):
+        with self.connect() as db:
+            return list(db.execute("""SELECT variant.id, product.name, variant.label, place.id AS place_id,
+                                             place.name AS place_name, place.hall, place.code AS place_code,
+                                             placement.quantity, placement.threshold, placement.target,
+                                             COALESCE((SELECT SUM(p.quantity) FROM placement p
+                                                       JOIN place source ON source.id=p.place_id
+                                                       WHERE p.variant_id=variant.id AND source.role='Hauptlager'), 0) AS main_quantity
+                                      FROM placement JOIN place ON place.id=placement.place_id
+                                      JOIN variant ON variant.id=placement.variant_id
+                                      JOIN product ON product.id=variant.product_id
+                                      WHERE NOT variant.archived AND place.role='Ausgabeplatz'
+                                        AND placement.quantity <= placement.threshold
+                                      ORDER BY place.hall,place.name,product.name,variant.label"""))
 
     def add(self, name, category, labels, shelf, initial, threshold, target, product_id=None):
         if product_id is None:
@@ -132,14 +247,17 @@ class Store:
                     product_id = self._product(db, name, category)
                 elif not db.execute("SELECT 1 FROM product WHERE id=?", (product_id,)).fetchone():
                     raise ValueError("Der Artikel ist nicht mehr vorhanden.")
+                place_id = self._default_place(db, shelf)
                 for label in labels:
                     row_id = db.execute(
                         """INSERT INTO variant(product_id,label,shelf,code,quantity,threshold,target)
                            VALUES (?,?,?,?,?,?,?)""",
                         (product_id, label, shelf, "", initial, threshold, target)).lastrowid
                     db.execute("UPDATE variant SET code=? WHERE id=?", (f"ART-W{row_id:06}", row_id))
+                    db.execute("INSERT INTO placement(variant_id,place_id,quantity) VALUES (?,?,?)",
+                               (row_id, place_id, initial))
                     if initial:
-                        self._record(db, row_id, "Anfangsbestand", initial, initial, "")
+                        self._record(db, row_id, "Anfangsbestand", initial, initial, "", shelf)
                     ids.append(row_id)
         except sqlite3.IntegrityError:
             raise ValueError("Diese Variante gibt es in dem Artikel bereits. Du kannst sie im Lager oder Archiv öffnen.") from None
@@ -151,9 +269,9 @@ class Store:
             raise ValueError("Das Auffüllziel muss über dem Meldebestand liegen.")
         return threshold, target
 
-    def edit(self, row_id, name, category, label, shelf, threshold, target):
+    def edit(self, row_id, name, category, label, threshold, target):
         name, category = required(name, "Artikelname"), required(category, "Kategorie")
-        label, shelf = required(label, "Variante"), shelf_code(shelf)
+        label = required(label, "Variante")
         threshold, target = self._limits(threshold, target)
         try:
             with self.connect(write=True) as db:
@@ -161,8 +279,8 @@ class Store:
                 if item is None:
                     raise ValueError("Variante fehlt.")
                 db.execute("UPDATE product SET name=?, category=? WHERE id=?", (name, category, item["product_id"]))
-                db.execute("UPDATE variant SET label=?, shelf=?, threshold=?, target=? WHERE id=?",
-                           (label, shelf, threshold, target, row_id))
+                db.execute("UPDATE variant SET label=?, threshold=?, target=? WHERE id=?",
+                           (label, threshold, target, row_id))
         except sqlite3.IntegrityError:
             raise ValueError("Artikel und Kategorie oder die Variante sind bereits vergeben.") from None
 
@@ -170,7 +288,7 @@ class Store:
         with self.connect(write=True) as db:
             db.execute("UPDATE variant SET archived=? WHERE id=?", (int(archived), row_id))
 
-    def book(self, row_id, kind, amount, note=""):
+    def book(self, row_id, kind, amount, note, place_id):
         if kind not in ("Entnahme", "Zugang", "Inventurkorrektur"):
             raise ValueError("Die Buchungsart ist unbekannt.")
         amount = integer(amount, "Gezählter Bestand" if kind == "Inventurkorrektur" else "Menge",
@@ -184,21 +302,64 @@ class Store:
             row = db.execute("SELECT quantity,archived FROM variant WHERE id=?", (row_id,)).fetchone()
             if row is None or row["archived"]:
                 raise ValueError("Wähle eine aktive Variante.")
-            old = row["quantity"]
+            place = db.execute("SELECT code FROM place WHERE id=?", (place_id,)).fetchone()
+            if place is None:
+                raise ValueError("Wähle einen Lagerplatz.")
+            location = db.execute("SELECT quantity FROM placement WHERE variant_id=? AND place_id=?",
+                                  (row_id, place_id)).fetchone()
+            old = location["quantity"] if location else 0
             new = amount if kind == "Inventurkorrektur" else old + (amount if kind == "Zugang" else -amount)
-            if not 0 <= new <= MAX:
-                raise ValueError("Die Menge übersteigt den verfügbaren Bestand." if new < 0 else "Der Bestand wäre zu groß.")
-            if new == old:
+            delta = new - old
+            total = row["quantity"] + delta
+            if new < 0:
+                raise ValueError("Die Menge übersteigt den Bestand an diesem Lagerplatz.")
+            if total > MAX:
+                raise ValueError("Der Gesamtbestand wäre zu groß.")
+            if not delta:
                 raise ValueError("Der gezählte Bestand entspricht bereits dem gebuchten Bestand.")
-            db.execute("UPDATE variant SET quantity=? WHERE id=?", (new, row_id))
-            self._record(db, row_id, kind, new - old, new, note)
-            return new
+            self._set_quantity(db, row_id, place_id, new)
+            db.execute("UPDATE variant SET quantity=? WHERE id=?", (total, row_id))
+            self._record(db, row_id, kind, delta, total, note, place["code"])
+            return total
+
+    def _set_quantity(self, db, row_id, place_id, quantity):
+        db.execute("""INSERT INTO placement(variant_id,place_id,quantity) VALUES (?,?,?)
+                      ON CONFLICT(variant_id,place_id) DO UPDATE SET quantity=excluded.quantity""",
+                   (row_id, place_id, quantity))
+
+    def transfer(self, row_id, source_id, destination_id, amount, note=""):
+        count = integer(amount, "Menge", 1)
+        if source_id == destination_id:
+            raise ValueError("Quelle und Ziel müssen unterschiedliche Lagerplätze sein.")
+        note = note.strip()
+        if len(note) > 240:
+            raise ValueError("Die Notiz darf höchstens 240 Zeichen enthalten.")
+        with self.connect(write=True) as db:
+            row = db.execute("SELECT quantity,archived FROM variant WHERE id=?", (row_id,)).fetchone()
+            if row is None or row["archived"]:
+                raise ValueError("Wähle eine aktive Variante.")
+            source = db.execute("""SELECT place.code,placement.quantity FROM placement
+                                   JOIN place ON place.id=placement.place_id
+                                   WHERE variant_id=? AND place_id=?""", (row_id, source_id)).fetchone()
+            destination = db.execute("SELECT code FROM place WHERE id=?", (destination_id,)).fetchone()
+            if source is None or source["quantity"] < count:
+                raise ValueError("An der Quelle ist die Menge nicht verfügbar.")
+            if destination is None:
+                raise ValueError("Wähle einen gültigen Zielplatz.")
+            previous = db.execute("SELECT quantity FROM placement WHERE variant_id=? AND place_id=?",
+                                  (row_id, destination_id)).fetchone()
+            self._set_quantity(db, row_id, source_id, source["quantity"] - count)
+            self._set_quantity(db, row_id, destination_id, (previous["quantity"] if previous else 0) + count)
+            self._record(db, row_id, "Umbuchung", count, row["quantity"], note,
+                         source["code"] + " → " + destination["code"])
 
     def movements(self):
         with self.connect() as db:
-            return list(db.execute("""SELECT movement.*, product.name, variant.label, variant.code
+            return list(db.execute("""SELECT movement.*, product.name, variant.label, variant.code, COALESCE(movement_place.route,'') AS route
                                       FROM movement JOIN variant ON variant.id=movement.variant_id
-                                      JOIN product ON product.id=variant.product_id ORDER BY movement.id DESC"""))
+                                      JOIN product ON product.id=variant.product_id
+                                      LEFT JOIN movement_place ON movement_place.movement_id=movement.id
+                                      ORDER BY movement.id DESC"""))
 
     def backup(self, destination):
         destination = Path(destination)

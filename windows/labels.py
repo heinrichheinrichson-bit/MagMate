@@ -7,8 +7,8 @@ from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
 
-def export_labels(path, variants):
-    labels = {item["shelf"]: "Regalfach" for item in variants}
+def export_labels(path, variants, places=()):
+    labels = {place["code"]: f'{place["hall"]} · {place["name"]}' for place in places}
     labels.update({item["code"]: f'{item["name"]} · {item["label"]}' for item in variants})
     labels = list(labels.items())
     pdf = Canvas(str(path), pagesize=A4)
