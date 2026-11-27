@@ -12,3 +12,9 @@ local.properties
 *.db
 *.sqlite*
 .env
+
+# Windows
+.venv/
+.magmate-build/
+*.spec
+*.exe

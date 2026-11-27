@@ -1,4 +1,11 @@
-# MagMate Android – Quellcode
+# MagMate
+
+Magazinverwaltung für Windows und Android mit lokaler SQLite-Datenhaltung.
+
+- **Windows** – [Desktop-App, Bedienung und Build](windows/README.md)
+- **Android** – [Installation auf dem Galaxy S22](docs/Installation.md)
+
+## Android-Quellcode
 
 Native Android-Oberfläche und Android-Kamera in Java. Die mitgelieferte Python-Logik unter `app/src/main/python/magmate.py` verwaltet die SQLite-Datenbank. Die Android-Kamera übergibt Vorschaubilder an den eingebundenen ZXing-QR-Decoder. Die App benötigt zur Laufzeit keine Netzwerkberechtigung.
 
