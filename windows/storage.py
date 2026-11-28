@@ -1,4 +1,5 @@
 """Local inventory and booking storage for MagMate Windows."""
+from calendar import monthrange
 from contextlib import closing, contextmanager
 from datetime import date, datetime, time
 from pathlib import Path
@@ -6,6 +7,8 @@ import json
 import re
 import sqlite3
 from uuid import uuid4
+
+from calendar_rules import RECURRENCES, occurs_on
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS product (
@@ -109,6 +112,10 @@ CREATE TABLE IF NOT EXISTS calendar_event (
     note TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS calendar_event_day ON calendar_event(day,time);
+CREATE TABLE IF NOT EXISTS calendar_recurrence (
+    event_id INTEGER PRIMARY KEY REFERENCES calendar_event(id) ON DELETE CASCADE,
+    rule TEXT NOT NULL
+);
 """
 SELECT = """SELECT variant.id, variant.product_id, variant.label, variant.code, variant.quantity,
             variant.threshold, variant.target, variant.archived, product.name, product.category,
@@ -442,11 +449,31 @@ class Store:
             db.execute("DELETE FROM supply_plan WHERE request_id=?", (request_id,))
 
     def calendar_events(self, month):
-        with self.connect() as db:
-            return list(db.execute("""SELECT * FROM calendar_event WHERE day LIKE ?
-                                      ORDER BY day,time,title,id""", (month + "-%",)))
+        first = date.fromisoformat(month + "-01")
+        last = first.replace(day=monthrange(first.year, first.month)[1])
+        return self.calendar_occurrences(first, last)
 
-    def save_calendar_event(self, title, day, start, note, event_id=None):
+    def calendar_occurrences(self, first, last):
+        with self.connect() as db:
+            rows = list(db.execute("""SELECT e.*, COALESCE(r.rule,'') AS rule
+                FROM calendar_event e LEFT JOIN calendar_recurrence r ON r.event_id=e.id
+                WHERE e.day <= ? AND (e.day >= ? OR r.event_id IS NOT NULL)""",
+                (last.isoformat(), first.isoformat())))
+        result = []
+        for row in rows:
+            anchor = date.fromisoformat(row["day"])
+            if not row["rule"]:
+                result.append(dict(row, series_day=row["day"]))
+                continue
+            for ordinal in range(max(first, anchor).toordinal(), last.toordinal() + 1):
+                day = date.fromordinal(ordinal)
+                if occurs_on(anchor, day, row["rule"]):
+                    result.append(dict(row, day=day.isoformat(), series_day=row["day"]))
+        return sorted(result, key=lambda row: (row["day"], row["time"], row["title"], row["id"]))
+
+    def save_calendar_event(self, title, day, start, note, event_id=None, rule=""):
+        if rule not in RECURRENCES:
+            raise ValueError("Bitte eine gültige Wiederholung auswählen.")
         title = required(title, "Terminname")
         try:
             day = date.fromisoformat(day).isoformat()
@@ -465,15 +492,21 @@ class Store:
             raise ValueError("Die Notiz darf höchstens 500 Zeichen enthalten.")
         with self.connect(write=True) as db:
             if event_id is None:
-                return db.execute("INSERT INTO calendar_event(title,day,time,note) VALUES (?,?,?,?)",
+                event_id = db.execute("INSERT INTO calendar_event(title,day,time,note) VALUES (?,?,?,?)",
                                   (title, day, start, note)).lastrowid
-            if not db.execute("UPDATE calendar_event SET title=?,day=?,time=?,note=? WHERE id=?",
+            elif not db.execute("UPDATE calendar_event SET title=?,day=?,time=?,note=? WHERE id=?",
                               (title, day, start, note, event_id)).rowcount:
                 raise ValueError("Dieser Termin ist nicht mehr vorhanden.")
+            if rule:
+                db.execute("""INSERT INTO calendar_recurrence(event_id,rule) VALUES (?,?)
+                    ON CONFLICT(event_id) DO UPDATE SET rule=excluded.rule""", (event_id, rule))
+            else:
+                db.execute("DELETE FROM calendar_recurrence WHERE event_id=?", (event_id,))
             return event_id
 
     def delete_calendar_event(self, event_id):
         with self.connect(write=True) as db:
+            db.execute("DELETE FROM calendar_recurrence WHERE event_id=?", (event_id,))
             db.execute("DELETE FROM calendar_event WHERE id=?", (event_id,))
 
     def workplaces(self):

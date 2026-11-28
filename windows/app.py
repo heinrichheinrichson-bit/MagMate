@@ -1,6 +1,6 @@
 """Native Windows frontend for MagMate."""
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import os
 import sqlite3
@@ -10,7 +10,7 @@ from tkinter import ttk, filedialog, messagebox, font
 
 from labels import export_labels
 from goods_receipt import open_delivery
-from calendar_page import CalendarPage
+from calendar_page import CalendarPage, WEEKDAYS
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
 from pick_list import PickList
@@ -98,7 +98,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.11", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.12", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -181,15 +181,10 @@ class MagMate(tk.Tk):
     def home(self):
         active = [row for row in self.store.variants() if not row["archived"]]
         reorder = [row for row in active if supplier_need(row)]
-        self.heading("Übersicht", datetime.now().strftime("%d.%m.%Y"))
-        hero = self.card(self.content, DARK)
-        hero.pack(fill="x", pady=(0, 12))
-        self.text(hero, "Dein Magazin im Blick", 27, "bold", DARK, WHITE).pack(anchor="w", padx=20, pady=(14, 2))
-        self.text(hero, "Bestände buchen und Nachschub im Blick behalten.", 11, bg=DARK, fg="#cde5df").pack(anchor="w", padx=20)
-        actions = tk.Frame(hero, bg=DARK)
-        actions.pack(anchor="w", padx=20, pady=(11, 15))
-        self.button(actions, "Lager öffnen", lambda: self.show("Lager"), MINT, DARK).pack(side="left", padx=(0, 8))
-        self.button(actions, "Neuer Artikel", lambda: self.edit_form("new"), ACTIVE, WHITE).pack(side="left")
+        self.heading("Übersicht", datetime.now().strftime("%d.%m.%Y"),
+                     [("Lager öffnen", lambda: self.show("Lager"), False),
+                      ("Neuer Artikel", lambda: self.edit_form("new"), True)])
+        self.upcoming_events()
 
         stats = tk.Frame(self.content, bg=BG)
         stats.pack(fill="x", pady=(0, 12))
@@ -217,6 +212,40 @@ class MagMate(tk.Tk):
                 for row in reorder], on_open=self.open_stock).pack(fill="both", expand=True, padx=10, pady=(0, 10))
         else:
             self.text(panel, "Derzeit kein zusätzlicher Lieferantennachschub nötig.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=16, pady=8)
+
+    def upcoming_events(self):
+        today = date.today()
+        tomorrow = today + timedelta(days=1)
+        sunday = today + timedelta(days=6 - today.weekday())
+        events = self.store.calendar_occurrences(today, max(tomorrow, sunday))
+        panel = self.card(self.content)
+        panel.pack(fill="x", pady=(0, 12))
+        header = tk.Frame(panel, bg=WHITE)
+        header.pack(fill="x", padx=12, pady=(5, 4))
+        self.text(header, "Anstehende Termine", 15, "bold", WHITE).pack(side="left")
+        self.button(header, "Kalender öffnen", lambda: self.show("Kalender")).pack(side="right")
+
+        def open_event(index):
+            event = events[index]
+            self.calendar_page.day = date.fromisoformat(event["day"])
+            self.calendar_page.selected_event = event["id"]
+            self.show("Kalender")
+
+        if not events:
+            self.text(panel, "Für heute, morgen und den Rest der Woche steht nichts an.",
+                      bg=WHITE, fg=MUTED).pack(anchor="w", padx=12, pady=(0, 9))
+            return
+        records = []
+        for index, event in enumerate(events):
+            day = date.fromisoformat(event["day"])
+            label = "Heute" if day == today else "Morgen" if day == tomorrow else WEEKDAYS[day.weekday()]
+            when = f'{label}, {day:%d.%m.}'
+            records.append((str(index), (when, event["time"] or "Ganztägig", event["title"]), ""))
+        table = self.make_table(panel, [("day", "Heute, morgen und diese Woche", 205),
+                                       ("time", "Beginn", 80), ("title", "Termin", 220)],
+                                records, on_open=open_event)
+        table.tree.configure(height=min(4, len(records)))
+        table.pack(fill="x", padx=10, pady=(0, 8))
 
     def make_table(self, parent, columns, records, on_open=None):
         frame = tk.Frame(parent, bg=WHITE)

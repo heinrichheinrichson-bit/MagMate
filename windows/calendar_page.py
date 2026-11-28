@@ -6,9 +6,14 @@ import sqlite3
 import tkinter as tk
 from tkinter import messagebox
 
+from calendar_rules import RECURRENCES, occurs_on
+
 
 MONTHS = ("Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
           "September", "Oktober", "November", "Dezember")
+
+
+WEEKDAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
 
 
 class CalendarPage:
@@ -87,8 +92,8 @@ class CalendarPage:
             on_open=lambda key: self.edit(data[str(key)]))
         actions = tk.Frame(panel, bg="#ffffff")
         actions.pack(side="bottom", fill="x", padx=7, pady=7)
-        note = app.text(panel, "", bg="#ffffff", wraplength=250)
-        note.pack(side="bottom", fill="x", padx=9, pady=4)
+        details = app.text(panel, "", bg="#ffffff", wraplength=250)
+        details.pack(side="bottom", fill="x", padx=9, pady=4)
         table.pack(fill="both", expand=True, padx=7)
 
         def current():
@@ -98,7 +103,13 @@ class CalendarPage:
         def update(_=None):
             item = current()
             self.selected_event = item["id"] if item else None
-            note.configure(text=item["note"] if item else "")
+            lines = []
+            if item and item["rule"]:
+                lines.append("Serie · " + self.repeat_description(
+                    date.fromisoformat(item["series_day"]), item["rule"]))
+            if item and item["note"]:
+                lines.append(item["note"])
+            details.configure(text="\n".join(lines))
 
         def edit():
             item = current()
@@ -121,31 +132,67 @@ class CalendarPage:
     def edit(self, item=None):
         app = self.app
         item = dict(item) if item else {}
-        initial = date.fromisoformat(item["day"]) if item else self.day
+        initial = date.fromisoformat(item["series_day"]) if item else self.day
+        editing_series = bool(item.get("rule"))
+        options = {label: rule for rule, label in RECURRENCES.items()}
 
         def save():
             try:
                 selected = datetime.strptime(day.get().strip(), "%d.%m.%Y").date()
             except ValueError:
                 raise ValueError("Bitte ein gültiges Datum wie 28.11.2026 eingeben.") from None
+            rule = options[repeat.get()]
             saved = self.store.save_calendar_event(title.get(), selected.isoformat(), start.get(),
-                                                  note.get("1.0", "end-1c"), item.get("id"))
-            self.day = selected
+                                                  note.get("1.0", "end-1c"), item.get("id"), rule)
+            if not editing_series or not occurs_on(selected, self.day, rule):
+                self.day = selected
             self.selected_event = saved
             app.render()
             app.notice.set("Termin gespeichert.")
 
-        window, form = app.dialog("Termin bearbeiten" if item else "Neuer Termin",
-                                  "Ohne Uhrzeit erscheint der Termin als ganztägig.", "Speichern", save)
+        caption = "Serie bearbeiten" if editing_series else "Termin bearbeiten" if item else "Neuer Termin"
+        description = ("Änderungen gelten für alle Termine dieser Serie." if editing_series else
+                       "Ohne Uhrzeit erscheint der Termin als ganztägig.")
+        window, form = app.dialog(caption, description, "Speichern", save)
         title, focus = app.field(form, "Terminname", item.get("title", ""), row=0)
-        day, _ = app.field(form, "Datum (TT.MM.JJJJ)", initial.strftime("%d.%m.%Y"), row=1)
+        day, _ = app.field(form, "Erstes Datum (TT.MM.JJJJ)" if editing_series else "Datum (TT.MM.JJJJ)",
+                           initial.strftime("%d.%m.%Y"), row=1)
         start, _ = app.field(form, "Beginn (optional)", item.get("time", ""), row=2)
-        app.text(form, "Notiz (optional)", 10, "bold").grid(row=6, columnspan=2, sticky="w")
+        repeat, control = app.field(form, "Wiederholung", RECURRENCES[item.get("rule", "")],
+                                    options=tuple(options), row=3)
+        control.configure(state="readonly")
+        preview = app.text(form, "", wraplength=420)
+        preview.grid(row=8, columnspan=2, sticky="w")
+
+        def refresh_preview(*_):
+            try:
+                anchor = datetime.strptime(day.get().strip(), "%d.%m.%Y").date()
+            except ValueError:
+                preview.configure(text="")
+                return
+            preview.configure(text=self.repeat_description(anchor, options[repeat.get()]))
+
+        day.trace_add("write", refresh_preview)
+        repeat.trace_add("write", refresh_preview)
+        refresh_preview()
+        app.text(form, "Notiz (optional)", 10, "bold").grid(row=9, columnspan=2, sticky="w")
         note = tk.Text(form, height=4, width=35, wrap="word", font=("Segoe UI", 10), relief="flat")
-        note.grid(row=7, columnspan=2, sticky="ew", pady=(3, 0))
+        note.grid(row=10, columnspan=2, sticky="ew", pady=(3, 0))
         note.insert("1.0", item.get("note", ""))
         note.bind("<Return>", lambda _: self.insert_newline(note))
         app.open_dialog(window, focus)
+
+    @staticmethod
+    def repeat_description(day, rule):
+        weekday = WEEKDAYS[day.weekday()]
+        return {
+            "": "",
+            "weekly": f"Jeden {weekday}",
+            "monthly": f"Jeden {day.day}. des Monats, sofern es den Tag gibt",
+            "monthly_weekday": f"Jeden {(day.day - 1) // 7 + 1}. {weekday} im Monat, sofern vorhanden",
+            "monthly_last": f"Jeden letzten {weekday} im Monat",
+            "yearly": f"Jedes Jahr am {day.day}. {MONTHS[day.month - 1]}",
+        }[rule]
 
     @staticmethod
     def insert_newline(note):
@@ -154,7 +201,8 @@ class CalendarPage:
 
     def delete(self, item):
         app = self.app
-        if not messagebox.askyesno("Termin löschen", f'Termin „{item["title"]}“ löschen?', parent=app):
+        subject = "Ganze Serie" if item["rule"] else "Termin"
+        if not messagebox.askyesno(f"{subject} löschen", f'{subject} „{item["title"]}“ löschen?', parent=app):
             return
         try:
             self.store.delete_calendar_event(item["id"])
@@ -163,4 +211,4 @@ class CalendarPage:
             return
         self.selected_event = None
         app.render()
-        app.notice.set("Termin gelöscht.")
+        app.notice.set("Serie gelöscht." if item["rule"] else "Termin gelöscht.")

@@ -1,12 +1,12 @@
-# MagMate für Windows 1.11
+# MagMate für Windows 1.12
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.11.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.12.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.11.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.12.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.11 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.12 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -15,6 +15,18 @@ Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim erste
 Öffne **Kalender** in der Seitenleiste und wähle einen Tag. Tage mit Terminen sind markiert. Mit den Pfeilen wechselst du den Monat, mit **Heute** springst du zum aktuellen Tag.
 
 Über **Neuer Termin** trägst du Titel und Datum ein. Uhrzeit und Notiz sind optional. Ohne Uhrzeit gilt der Termin als ganztägig. Wähle einen Termin in der Tagesliste, um ihn zu bearbeiten oder nach Rückfrage zu löschen. Termine werden lokal in der Windows-Datenbank gespeichert und sind in der Datensicherung enthalten.
+
+Auf der **Übersicht** stehen die Termine von heute, morgen und den restlichen Tagen bis Sonntag. Am Sonntag ist auch der kommende Montag als **Morgen** sichtbar. Ein Doppelklick auf einen Termin öffnet ihn im Kalender.
+
+Für Serientermine wählst du im Terminformular **Wiederholung**. Das Datum bestimmt den ersten oder frühestmöglichen Termin. Die Vorschau zeigt die Regel in Worten. Beispiele:
+
+- **Wöchentlich am selben Wochentag** mit einem Montag für die Abholung der Arbeitskleidung.
+- **Monatlich am selben Kalendertag** für den 15. jedes Monats.
+- **Monatlich: gleicher Wochentag (1.–5.)** mit einem ersten Freitag für jeden ersten Freitag im Monat.
+- **Monatlich: letzter gleicher Wochentag** mit einem Montag für jeden letzten Montag im Monat.
+- **Jährlich am selben Datum** mit dem 28. Februar.
+
+Fehlt ein Kalendertag oder der gewählte fünfte Wochentag in einem Monat, entfällt der Termin für diesen Monat. Änderungen und Löschungen an einem Serientermin gelten für die ganze Serie.
 
 ## Lagerplätze ohne feste Fachnummern
 
