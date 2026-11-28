@@ -52,9 +52,22 @@ CREATE TABLE IF NOT EXISTS movement_place (
     movement_id INTEGER PRIMARY KEY REFERENCES movement(id),
     route TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS purchase (
+    id INTEGER PRIMARY KEY,
+    variant_id INTEGER NOT NULL REFERENCES variant(id),
+    supplier TEXT NOT NULL,
+    reference TEXT NOT NULL,
+    ordered_at TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK(quantity > 0),
+    received INTEGER NOT NULL DEFAULT 0 CHECK(received BETWEEN 0 AND quantity),
+    cancelled INTEGER NOT NULL DEFAULT 0 CHECK(cancelled IN (0,1))
+);
+CREATE INDEX IF NOT EXISTS purchase_open_by_variant ON purchase(variant_id) WHERE cancelled=0;
 """
 SELECT = """SELECT variant.id, variant.product_id, variant.label, variant.code, variant.quantity,
             variant.threshold, variant.target, variant.archived, product.name, product.category,
+            COALESCE((SELECT SUM(quantity-received) FROM purchase
+                      WHERE variant_id=variant.id AND cancelled=0), 0) AS on_order,
             COALESCE((SELECT group_concat(place.code, ' · ') FROM placement
                       JOIN place ON place.id=placement.place_id
                       WHERE placement.variant_id=variant.id AND placement.quantity > 0),
@@ -286,6 +299,9 @@ class Store:
 
     def archive(self, row_id, archived):
         with self.connect(write=True) as db:
+            if archived and db.execute("""SELECT 1 FROM purchase
+                                         WHERE variant_id=? AND cancelled=0 AND received<quantity""", (row_id,)).fetchone():
+                raise ValueError("Für diese Variante gibt es offene Bestellpositionen.")
             db.execute("UPDATE variant SET archived=? WHERE id=?", (int(archived), row_id))
 
     def book(self, row_id, kind, amount, note, place_id):
@@ -299,28 +315,32 @@ class Store:
         if kind == "Inventurkorrektur" and not note:
             raise ValueError("Bitte einen Grund für die Inventurkorrektur eingeben.")
         with self.connect(write=True) as db:
-            row = db.execute("SELECT quantity,archived FROM variant WHERE id=?", (row_id,)).fetchone()
-            if row is None or row["archived"]:
-                raise ValueError("Wähle eine aktive Variante.")
-            place = db.execute("SELECT code FROM place WHERE id=?", (place_id,)).fetchone()
-            if place is None:
-                raise ValueError("Wähle einen Lagerplatz.")
-            location = db.execute("SELECT quantity FROM placement WHERE variant_id=? AND place_id=?",
-                                  (row_id, place_id)).fetchone()
-            old = location["quantity"] if location else 0
-            new = amount if kind == "Inventurkorrektur" else old + (amount if kind == "Zugang" else -amount)
-            delta = new - old
-            total = row["quantity"] + delta
-            if new < 0:
-                raise ValueError("Die Menge übersteigt den Bestand an diesem Lagerplatz.")
-            if total > MAX:
-                raise ValueError("Der Gesamtbestand wäre zu groß.")
-            if not delta:
-                raise ValueError("Der gezählte Bestand entspricht bereits dem gebuchten Bestand.")
-            self._set_quantity(db, row_id, place_id, new)
-            db.execute("UPDATE variant SET quantity=? WHERE id=?", (total, row_id))
-            self._record(db, row_id, kind, delta, total, note, place["code"])
-            return total
+            return self._book(db, row_id, kind, amount, note, place_id)
+
+    def _book(self, db, row_id, kind, amount, note, place_id):
+        row = db.execute("SELECT quantity,archived FROM variant WHERE id=?", (row_id,)).fetchone()
+        if row is None or row["archived"]:
+            raise ValueError("Wähle eine aktive Variante.")
+        place = db.execute("SELECT code FROM place WHERE id=?", (place_id,)).fetchone()
+        if place is None:
+            raise ValueError("Wähle einen Lagerplatz.")
+        location = db.execute("SELECT quantity FROM placement WHERE variant_id=? AND place_id=?",
+                              (row_id, place_id)).fetchone()
+        old = location["quantity"] if location else 0
+        new = amount if kind == "Inventurkorrektur" else old + (amount if kind in ("Zugang", "Wareneingang") else -amount)
+        delta = new - old
+        total = row["quantity"] + delta
+        if new < 0:
+            raise ValueError("Die Menge übersteigt den Bestand an diesem Lagerplatz.")
+        if total > MAX:
+            raise ValueError("Der Gesamtbestand wäre zu groß.")
+        if not delta:
+            raise ValueError("Der gezählte Bestand entspricht bereits dem gebuchten Bestand.")
+        self._set_quantity(db, row_id, place_id, new)
+        db.execute("UPDATE variant SET quantity=? WHERE id=?", (total, row_id))
+        self._record(db, row_id, kind, delta, total, note, place["code"])
+        return total
+
 
     def _set_quantity(self, db, row_id, place_id, quantity):
         db.execute("""INSERT INTO placement(variant_id,place_id,quantity) VALUES (?,?,?)
@@ -352,6 +372,52 @@ class Store:
             self._set_quantity(db, row_id, destination_id, (previous["quantity"] if previous else 0) + count)
             self._record(db, row_id, "Umbuchung", count, row["quantity"], note,
                          source["code"] + " → " + destination["code"])
+
+    def purchases(self):
+        with self.connect() as db:
+            return list(db.execute("""SELECT purchase.*, product.name, variant.label, variant.code
+                                      FROM purchase JOIN variant ON variant.id=purchase.variant_id
+                                      JOIN product ON product.id=variant.product_id
+                                      ORDER BY purchase.id DESC"""))
+
+    def order(self, row_id, supplier, reference, amount):
+        supplier = required(supplier, "Lieferant")
+        reference = " ".join(reference.split())
+        if len(reference) > 100:
+            raise ValueError("Die Bestellreferenz darf höchstens 100 Zeichen enthalten.")
+        count = integer(amount, "Bestellmenge", 1)
+        with self.connect(write=True) as db:
+            row = db.execute("SELECT archived FROM variant WHERE id=?", (row_id,)).fetchone()
+            if row is None or row["archived"]:
+                raise ValueError("Wähle eine aktive Variante.")
+            return db.execute("""INSERT INTO purchase(variant_id,supplier,reference,ordered_at,quantity)
+                                 VALUES (?,?,?,?,?)""", (row_id, supplier, reference,
+                                 datetime.now().astimezone().isoformat(timespec="seconds"), count)).lastrowid
+
+    def receive(self, purchase_id, place_id, amount):
+        count = integer(amount, "Gelieferte Menge", 1)
+        with self.connect(write=True) as db:
+            order = db.execute("SELECT * FROM purchase WHERE id=?", (purchase_id,)).fetchone()
+            if order is None or order["cancelled"] or order["received"] == order["quantity"]:
+                raise ValueError("Diese Position ist nicht mehr offen.")
+            if count > order["quantity"] - order["received"]:
+                raise ValueError("Die gelieferte Menge übersteigt die offene Bestellmenge.")
+            place = db.execute("SELECT role FROM place WHERE id=?", (place_id,)).fetchone()
+            if place is None or place["role"] != "Hauptlager":
+                raise ValueError("Wähle einen Platz im Hauptlager.")
+            note = f'Bestellposition Nr. {purchase_id} · {order["supplier"]}'
+            if order["reference"]:
+                note += f' · {order["reference"]}'
+            total = self._book(db, order["variant_id"], "Wareneingang", count, note, place_id)
+            db.execute("UPDATE purchase SET received=received+? WHERE id=?", (count, purchase_id))
+            return total
+
+    def cancel_order(self, purchase_id):
+        with self.connect(write=True) as db:
+            result = db.execute("""UPDATE purchase SET cancelled=1
+                                   WHERE id=? AND cancelled=0 AND received<quantity""", (purchase_id,))
+            if not result.rowcount:
+                raise ValueError("Diese Position hat keine offene Restmenge.")
 
     def movements(self):
         with self.connect() as db:

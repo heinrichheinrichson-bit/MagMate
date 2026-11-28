@@ -27,12 +27,13 @@ MODULES = {
 }
 
 
-def low(item):
-    return item["quantity"] <= item["threshold"]
-
-
 def need(item):
     return item["target"] - item["quantity"]
+
+
+def supplier_need(item):
+    projected = item["quantity"] + item["on_order"]
+    return item["target"] - projected if projected <= item["threshold"] else 0
 
 
 def stamp(value):
@@ -55,6 +56,8 @@ class MagMate(tk.Tk):
         self.stock_archive = tk.BooleanVar()
         self.selected_id = None
         self.selected_place = None
+        self.selected_order = None
+        self.order_filter = False
         self.style = ttk.Style(self)
         self.style.theme_use("clam")
         self.style.configure("TCombobox", padding=5, font=("Segoe UI", 10))
@@ -77,13 +80,13 @@ class MagMate(tk.Tk):
         nav = tk.Frame(self.rail, bg=DARK)
         nav.pack(fill="both", expand=True, padx=11)
         self.nav = {}
-        for key in ("Übersicht", "Lager", "Lagerplätze", "Nachschub", "Buchungsverlauf"):
+        for key in ("Übersicht", "Lager", "Lagerplätze", "Nachschub", "Bestellungen", "Buchungsverlauf"):
             self.nav[key] = self.nav_button(nav, key)
         self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(17, 3))
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.1", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.2", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -138,6 +141,8 @@ class MagMate(tk.Tk):
             self.locations_page()
         elif self.current == "Intern auffüllen":
             self.internal_page()
+        elif self.current == "Bestellungen":
+            self.orders_page()
         elif self.current == "Buchungsverlauf":
             self.history()
         else:
@@ -155,7 +160,7 @@ class MagMate(tk.Tk):
 
     def home(self):
         active = [row for row in self.store.variants() if not row["archived"]]
-        reorder = [row for row in active if low(row)]
+        reorder = [row for row in active if supplier_need(row)]
         self.heading("Übersicht", datetime.now().strftime("%d.%m.%Y"))
         hero = self.card(self.content, DARK)
         hero.pack(fill="x", pady=(0, 12))
@@ -186,12 +191,12 @@ class MagMate(tk.Tk):
         self.text(title, "Nachbestellen beim Lieferanten", 15, "bold", WHITE).pack(side="left")
         self.button(title, "Zur Nachschubliste", lambda: self.show("Nachschub")).pack(side="right")
         if reorder:
-            self.make_table(panel, [("item","Artikel / Variante",270),("shelf","Regalfach",125),("qty","Gesamtbestand",105),
+            self.make_table(panel, [("item","Artikel / Variante",270),("ordered","Unterwegs",95),("qty","Gesamtbestand",105),
                                     ("proposal","Bestellen",100)], [
-                (str(row["id"]), (f'{row["name"]} · {row["label"]}', row["shelf"], row["quantity"], need(row)), "low")
+                (str(row["id"]), (f'{row["name"]} · {row["label"]}', row["on_order"], row["quantity"], supplier_need(row)), "low")
                 for row in reorder], on_open=self.open_stock).pack(fill="both", expand=True, padx=10, pady=(0, 10))
         else:
-            self.text(panel, "Alle Varianten liegen über ihrem Meldebestand.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=16, pady=8)
+            self.text(panel, "Derzeit kein zusätzlicher Lieferantennachschub nötig.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=16, pady=8)
 
     def make_table(self, parent, columns, records, on_open=None):
         frame = tk.Frame(parent, bg=WHITE)
@@ -234,7 +239,7 @@ class MagMate(tk.Tk):
     def inventory(self):
         is_reorder = self.current == "Nachschub"
         if is_reorder:
-            self.heading("Lieferantennachschub", "Gesamtbestand über alle Plätze als Basis für Bestellvorschläge.",
+            self.heading("Lieferantennachschub", "Gesamtbestand und offene Bestellungen bilden die Vorschläge.",
                          [("Intern auffüllen", lambda: self.show("Intern auffüllen"), True)])
         else:
             self.heading("Lager", "Artikel, Varianten und Bestände verwalten.",
@@ -261,7 +266,11 @@ class MagMate(tk.Tk):
         content.grid_rowconfigure(0, weight=1)
         shell.grid(row=0, column=0, sticky="nsew")
         columns = [("article","Artikel / Variante",115),("shelf","Platzcode",85),("qty","Gesamt",68)]
-        columns.append(("action","Bestellen" if is_reorder else "Status",83))
+        if is_reorder:
+            columns = [("article","Artikel / Variante",128), ("qty","Gesamt",66),
+                       ("ordered","Unterwegs",83), ("action","Bestellen",82)]
+        else:
+            columns.append(("action","Status",83))
         table = self.make_table(shell, columns, (), on_open=self.show_stock)
         table.pack(fill="both", expand=True, padx=1, pady=1)
         self.stock_tree = table.tree
@@ -290,7 +299,7 @@ class MagMate(tk.Tk):
         reorder = self.current == "Nachschub"
         records = []
         for row in self.store.variants():
-            if reorder and (row["archived"] or not low(row)):
+            if reorder and (row["archived"] or not (supplier_need(row) or row["on_order"])):
                 continue
             if not reorder and row["archived"] and not self.stock_archive.get():
                 continue
@@ -298,9 +307,11 @@ class MagMate(tk.Tk):
                 continue
             if text not in " ".join(row[key] for key in ("name", "label", "shelf", "code", "category")).casefold():
                 continue
-            status = "Archiviert" if row["archived"] else "Nachschub nötig" if low(row) else "In Ordnung"
-            values = (f'{row["name"]} · {row["label"]}', row["shelf"], row["quantity"], need(row) if reorder else status)
-            records.append((str(row["id"]), values, "low" if low(row) and not row["archived"] else ""))
+            status = "Archiviert" if row["archived"] else "Bestellen" if supplier_need(row) else "Unterwegs" if row["on_order"] else "In Ordnung"
+            caption = f'{row["name"]} · {row["label"]}'
+            values = (caption, row["quantity"], row["on_order"], supplier_need(row)) if reorder else (
+                caption, row["shelf"], row["quantity"], status)
+            records.append((str(row["id"]), values, "low" if supplier_need(row) and not row["archived"] else ""))
         self.fill_table(self.stock_tree, records)
         ids = self.stock_tree.get_children()
         candidate = str(self.selected_id)
@@ -328,9 +339,19 @@ class MagMate(tk.Tk):
             line.pack(fill="x", padx=12, pady=(4, 0))
             self.text(line, title, 10, bg=WHITE, fg=MUTED).pack(side="left")
             self.text(line, str(row[key]), 12, "bold", WHITE, GREEN).pack(side="right")
-        status = "Archiviert" if row["archived"] else f"{need(row)} extern bestellen" if low(row) else "Bestand in Ordnung"
-        self.text(self.detail, status, 10, "bold", AMBER if low(row) else "#e3f3eb", GOLD if low(row) else GREEN,
+        proposed = supplier_need(row)
+        if row["archived"]:
+            status = "Archiviert"
+        elif proposed:
+            status = f"{proposed} extern bestellen"
+        elif row["on_order"]:
+            status = f'{row["on_order"]} unterwegs'
+        else:
+            status = "Bestand in Ordnung"
+        self.text(self.detail, status, 10, "bold", AMBER if proposed else "#e3f3eb", GOLD if proposed else GREEN,
                   padx=7, pady=4).pack(fill="x", padx=12, pady=7)
+        if proposed and row["on_order"]:
+            self.text(self.detail, f'{row["on_order"]} bereits unterwegs', 9, bg=WHITE, fg=MUTED).pack(anchor="w", padx=12)
         self.text(self.detail, row["code"], 9, bg=WHITE, fg=MUTED).pack(fill="x", padx=12, pady=(0, 5))
         self.text(self.detail, "Bestand je Lagerplatz", 11, "bold", WHITE).pack(anchor="w", padx=12, pady=(10, 3))
         for place in self.store.locations(row["id"]):
@@ -344,6 +365,8 @@ class MagMate(tk.Tk):
             self.button(self.detail, label, command, GREEN if primary else "#eff5f2",
                         WHITE if primary else INK).pack(fill="x", padx=12, pady=(0, 3))
         if not row["archived"]:
+            if self.current == "Nachschub" or proposed:
+                action("Bestellposition erfassen", lambda: self.order_form(row), self.current == "Nachschub")
             pair = tk.Frame(self.detail, bg=WHITE)
             pair.pack(fill="x", padx=12, pady=(0, 3))
             for i, kind in enumerate(("Entnahme", "Zugang")):
@@ -504,6 +527,136 @@ class MagMate(tk.Tk):
         footer = tk.Frame(self.content, bg=BG)
         footer.pack(fill="x", pady=(8, 0))
         self.button(footer, "Auswahl umbuchen", selected_transfer, GREEN, WHITE).pack(side="right")
+
+
+    def orders_page(self):
+        self.heading("Bestellungen", "Bestellpositionen erfassen und Lieferungen ins Hauptlager buchen.",
+                     [("Neue Position", self.order_form, True)])
+        filters = tk.Frame(self.content, bg=BG)
+        filters.pack(fill="x", pady=(0, 9))
+        self.text(filters, "Anzeigen").pack(side="left", padx=(0, 7))
+        status = ttk.Combobox(filters, state="readonly", values=("Offen", "Alle Positionen"), width=17)
+        status.current(0)
+        status.pack(side="left")
+        rows = {str(row["id"]): row for row in self.store.purchases()}
+        table = self.make_table(self.content, [
+            ("item","Artikel / Variante",180), ("supplier","Lieferant",135),
+            ("reference","Referenz",90), ("open","Offen",60), ("state","Status",108)
+        ], ())
+        table.pack(fill="both", expand=True)
+        detail = self.card(self.content)
+        detail.pack(fill="x", pady=(8, 0))
+
+        def is_open(row):
+            return row["quantity"] > row["received"] and not row["cancelled"]
+
+        def show_order(_=None):
+            for child in detail.winfo_children():
+                child.destroy()
+            selected = table.tree.selection()
+            if not selected:
+                self.text(detail, "Keine passenden Bestellpositionen.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=10, pady=9)
+                return
+            row = rows[selected[0]]
+            self.selected_order = row["id"]
+            actions = tk.Frame(detail, bg=WHITE)
+            if is_open(row):
+                actions.pack(side="right", padx=8, pady=6)
+                self.button(actions, "Wareneingang buchen", lambda: self.receive_form(row), GREEN, WHITE).pack(side="left", padx=4)
+                self.button(actions, "Rest stornieren", lambda: self.cancel_order(row)).pack(side="left")
+            caption = f'Position Nr. {row["id"]} · {stamp(row["ordered_at"])}'
+            self.text(detail, caption, 10, "bold", WHITE).pack(anchor="w", padx=10, pady=(6, 1))
+            remainder = f'{row["quantity"]-row["received"]} storniert' if row["cancelled"] else f'{row["quantity"]-row["received"]} offen'
+            self.text(detail, f'{row["quantity"]} bestellt · {row["received"]} geliefert · {remainder}',
+                      10, bg=WHITE, fg=MUTED).pack(anchor="w", padx=10, pady=(0, 6))
+
+        def refill(_=None):
+            records = []
+            for key, row in rows.items():
+                if status.get() == "Offen" and not is_open(row):
+                    continue
+                state = ("Rest storniert" if row["received"] else "Storniert") if row["cancelled"] else (
+                    "Geliefert" if not is_open(row) else "Teillieferung" if row["received"] else "Offen")
+                records.append((key, (f'{row["name"]} · {row["label"]}', row["supplier"], row["reference"] or "–",
+                    row["quantity"]-row["received"] if is_open(row) else 0, state), ""))
+            self.fill_table(table.tree, records)
+            keys = table.tree.get_children()
+            if keys:
+                previous = str(self.selected_order)
+                table.tree.selection_set(previous if previous in keys else keys[0])
+            show_order()
+        status.current(1 if self.order_filter else 0)
+        def filter_orders(event):
+            self.order_filter = status.current() == 1
+            refill(event)
+
+        status.bind("<<ComboboxSelected>>", filter_orders)
+        table.tree.bind("<<TreeviewSelect>>", show_order)
+        refill()
+
+    def order_form(self, item=None):
+        variants = {f'{row["name"]} · {row["label"]} ({row["code"]})': row["id"]
+                    for row in self.store.variants() if not row["archived"]}
+        chosen = next((key for key, row_id in variants.items() if item is not None and item["id"] == row_id), "")
+
+        def save():
+            if variant.get() not in variants:
+                raise ValueError("Bitte eine Variante auswählen.")
+            self.selected_order = self.store.order(variants[variant.get()], supplier.get(), reference.get(), amount.get())
+            self.order_filter = False
+            self.show("Bestellungen")
+            self.notice.set("Bestellposition erfasst.")
+
+        window, form = self.dialog("Bestellposition erfassen",
+            "Erfasse hier eine Bestellung, die du beim Lieferanten aufgegeben hast.", "Erfassen", save)
+        variant, selector = self.field(form, "Artikel / Variante", chosen, options=list(variants), row=0)
+        selector.configure(state="readonly")
+        supplier, focus = self.field(form, "Lieferant", row=1)
+        reference, _ = self.field(form, "Bestellreferenz (optional)", row=2)
+        suggested = supplier_need(item) if item is not None else 0
+        amount, _ = self.field(form, "Bestellmenge", str(suggested) if suggested else "", row=3)
+        self.open_dialog(window, focus if chosen else selector)
+
+    def receive_form(self, row):
+        choices = self.place_choices([p for p in self.store.places() if p["role"] == "Hauptlager"])
+        if not choices:
+            messagebox.showinfo("Wareneingang", "Lege zuerst einen Platz im Hauptlager an.", parent=self)
+            return
+        assigned = [place for place in self.store.locations(row["variant_id"]) if place["role"] == "Hauptlager"]
+        preferred = assigned[0]["id"] if len(assigned) == 1 else None
+        selected = next((name for name, place_id in choices.items() if place_id == preferred),
+                        next(iter(choices)) if len(choices) == 1 else "")
+
+        def save():
+            if place.get() not in choices:
+                raise ValueError("Bitte einen Platz im Hauptlager auswählen.")
+            self.store.receive(row["id"], choices[place.get()], amount.get())
+            self.order_filter = self.order_filter or int(amount.get()) == remaining
+            self.render()
+            self.notice.set("Wareneingang gebucht.")
+        remaining = row["quantity"] - row["received"]
+        window, form = self.dialog("Wareneingang buchen",
+            f'{row["name"]} · {row["label"]}  |  {remaining} offen',
+            "Wareneingang buchen", save)
+        place, selector = self.field(form, "Zielplatz im Hauptlager", selected, options=list(choices), row=0)
+        selector.configure(state="readonly")
+        amount, focus = self.field(form, "Jetzt geliefert", row=1)
+        self.open_dialog(window, focus if selected else selector)
+
+    def cancel_order(self, row):
+        remaining = row["quantity"] - row["received"]
+        confirm = messagebox.askyesno("Offene Menge stornieren",
+            f'{remaining} offene Einheiten der Position Nr. {row["id"]} stornieren? Bereits gelieferte Mengen bleiben gebucht.',
+            parent=self)
+        if confirm:
+            try:
+                self.store.cancel_order(row["id"])
+            except (ValueError, sqlite3.Error) as error:
+                messagebox.showerror("Bestellung", str(error), parent=self)
+                return
+            self.order_filter = True
+            self.render()
+            self.notice.set("Offene Bestellmenge storniert.")
 
 
     def placeholder(self):
@@ -720,7 +873,7 @@ class MagMate(tk.Tk):
             return
         try:
             self.store.archive(item["id"], archived)
-        except sqlite3.Error as error:
+        except (ValueError, sqlite3.Error) as error:
             messagebox.showerror("Archiv", str(error), parent=self)
             return
         self.render()
@@ -728,8 +881,6 @@ class MagMate(tk.Tk):
 
     def print_dialog(self):
         active = [row for row in self.store.variants() if not row["archived"]]
-        if self.current == "Nachschub":
-            active = [row for row in active if low(row)]
         self.labels(active, self.store.places())
 
     def labels(self, items, places=()):

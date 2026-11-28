@@ -1,14 +1,23 @@
-# MagMate für Windows 1.1
+# MagMate für Windows 1.2
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.1.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.2.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.1.0) herunterladen.
-2. Falls MagMate 1.0 bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. MagMate übernimmt alte Fachcodes und Bestände als Plätze im Bereich **Hauptlager**. Artikelcodes und bisherige Buchungen bleiben erhalten. Anschließend dieselbe Datenbank mit Version 1.1 verwenden.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.2.0) herunterladen.
+2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.2 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
+
+## Bestellungen und Wareneingänge
+
+1. Unter **Nachschub** zeigt MagMate den Gesamtbestand, die Menge **Unterwegs** und den zusätzlichen Vorschlag unter **Bestellen**. Sinkt der Gesamtbestand einschließlich offener Mengen auf oder unter den Meldebestand, schlägt MagMate die Differenz zum Auffüllziel vor.
+2. Sobald eine Bestellung aufgegeben wurde, die Variante markieren und **Bestellposition erfassen** wählen. Lieferant, Menge und optional eine Bestellreferenz eingeben. Jede Position gehört zu einer Artikelvariante. Mehrere Positionen derselben Bestellung können dieselbe Referenz verwenden.
+3. Unter **Bestellungen** die Position auswählen und **Wareneingang buchen** öffnen. Zielplatz im Hauptlager und tatsächlich gelieferte Menge eingeben. Eine Teillieferung erhöht den Bestand nur um die erhaltene Menge. Der Rest bleibt unterwegs.
+4. Falls eine Restmenge ausfällt, **Rest stornieren** wählen. Bereits gebuchte Lieferungen bleiben im Lager. In **Alle Positionen** sind auch gelieferte und stornierte Positionen sichtbar.
+
+Beispiel frische Demo: Der Sicherheitsschuh in Größe 44 startet mit 2 Paar. Bei Meldebestand 4 und Auffüllziel 12 schlägt MagMate 10 Paar vor. Werden 10 bestellt und 2 geliefert, zeigt die App 4 auf Lager und 8 unterwegs. Fallen die 8 aus und werden storniert, erscheinen sie wieder als Vorschlag.
 
 ## Lagerplätze und Umbuchung in der Vorführung
 
@@ -24,7 +33,7 @@ Bei aus Version 1.0 übernommenen Daten kannst du dein eigenes Beispiel anlegen.
 
 - **Entnahme**, **Zugang** und **Inventurkorrektur** gelten jeweils für den gewählten Platz. Der Gesamtbestand wird mitgeführt.
 - **Intern auffüllen** zeigt den Bedarf bis zum lokalen Auffüllziel und die dafür verfügbare Menge im Hauptlager. Der Vorschlag wird nach jeder Buchung neu berechnet. Bei mehreren Quellfächern kannst du die Menge in mehreren Schritten umbuchen.
-- **Lieferantennachschub** verwendet Meldebestand und Auffüllziel für den Gesamtbestand. Die App zeigt einen Vorschlag zum Bestellen.
+- **Lieferantennachschub** berücksichtigt den Gesamtbestand und die noch offenen Bestellmengen. Der **Nachschub am Ausgabeplatz** richtet sich nach der Menge, die tatsächlich vor Ort verfügbar ist.
 - **Neuer Artikel** unterstützt neue Kategorien und mehrere kommagetrennte Varianten. Beim Anlegen kannst du einen vorhandenen Lagerplatz wählen oder einen neuen Fachcode eingeben. Ein so neu erstelltes Fach wird zunächst dem Hauptlager zugeordnet. Halle und Typ kannst du unter **Lagerplätze** bearbeiten.
 - **Archivieren** blendet eine Variante aus der aktiven Auswahl aus. Der Buchungsverlauf bleibt sichtbar. Über **Archiv anzeigen** kannst du sie reaktivieren.
 - **QR-Etiketten** exportiert Fach- und Artikelcodes als A4-PDF. Die Artikelcodes bleiben bei Umbuchungen gleich.
