@@ -10,6 +10,7 @@ from tkinter import ttk, filedialog, messagebox, font
 
 from labels import export_labels
 from goods_receipt import open_delivery
+from calendar_page import CalendarPage
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
 from pick_list import PickList
@@ -21,7 +22,6 @@ DARK, ACTIVE, MINT = "#102b33", "#21474d", "#a9efd6"
 BG, WHITE, INK, MUTED, GREEN, LINE = "#edf4f1", "#ffffff", "#172e32", "#4a6467", "#135f50", "#d2e2dc"
 AMBER, GOLD = "#ffedcf", "#774515"
 MODULES = {
-    "Kalender": "Termine und Übergaben im Team planen.",
     "Kontakte": "Lieferanten und Ansprechpersonen griffbereit halten.",
     "Rundgänge": "Regelmäßige Kontrollen mit Checklisten dokumentieren.",
     "Arbeitsplanung": "Aufgaben terminieren und Wiederholungen organisieren.",
@@ -48,6 +48,7 @@ class MagMate(tk.Tk):
     def __init__(self, store):
         super().__init__()
         self.store = store
+        self.calendar_page = CalendarPage(self)
         self.pick_list = PickList(self)
         self.inventory_count = InventoryCount(self)
         self.workplace_profiles = WorkplaceProfiles(self)
@@ -91,13 +92,13 @@ class MagMate(tk.Tk):
         nav = tk.Frame(self.rail, bg=DARK)
         nav.pack(fill="both", expand=True, padx=11)
         self.nav = {}
-        for key in ("Übersicht", "Lager", "Besorgungsliste", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf", "Arbeitsplatzprofile"):
+        for key in ("Übersicht", "Lager", "Besorgungsliste", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf", "Arbeitsplatzprofile", "Kalender"):
             self.nav[key] = self.nav_button(nav, key)
         self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(12, 3))
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.10", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.11", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -154,6 +155,8 @@ class MagMate(tk.Tk):
             self.locations_page()
         elif self.current == "Intern auffüllen":
             self.internal_page()
+        elif self.current == "Kalender":
+            self.calendar_page.render()
         elif self.current == "Arbeitsplatzprofile":
             self.workplace_profiles.render()
         elif self.current == "Inventur":

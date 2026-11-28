@@ -1,14 +1,20 @@
-# MagMate für Windows 1.10
+# MagMate für Windows 1.11
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.10.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.11.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.10.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.11.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.10 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.11 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
+
+## Kalender
+
+Öffne **Kalender** in der Seitenleiste und wähle einen Tag. Tage mit Terminen sind markiert. Mit den Pfeilen wechselst du den Monat, mit **Heute** springst du zum aktuellen Tag.
+
+Über **Neuer Termin** trägst du Titel und Datum ein. Uhrzeit und Notiz sind optional. Ohne Uhrzeit gilt der Termin als ganztägig. Wähle einen Termin in der Tagesliste, um ihn zu bearbeiten oder nach Rückfrage zu löschen. Termine werden lokal in der Windows-Datenbank gespeichert und sind in der Datensicherung enthalten.
 
 ## Lagerplätze ohne feste Fachnummern
 

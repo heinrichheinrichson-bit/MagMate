@@ -1,6 +1,6 @@
 """Local inventory and booking storage for MagMate Windows."""
 from contextlib import closing, contextmanager
-from datetime import datetime
+from datetime import date, datetime, time
 from pathlib import Path
 import json
 import re
@@ -101,6 +101,14 @@ CREATE TABLE IF NOT EXISTS supply_ready (
     quantity INTEGER NOT NULL CHECK(quantity > 0),
     PRIMARY KEY(request_id,place_id)
 );
+CREATE TABLE IF NOT EXISTS calendar_event (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    day TEXT NOT NULL,
+    time TEXT NOT NULL,
+    note TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS calendar_event_day ON calendar_event(day,time);
 """
 SELECT = """SELECT variant.id, variant.product_id, variant.label, variant.code, variant.quantity,
             variant.threshold, variant.target, variant.archived, product.name, product.category,
@@ -432,6 +440,41 @@ class Store:
             if not changed:
                 raise ValueError("Diese Anfrage hat keine offene Menge.")
             db.execute("DELETE FROM supply_plan WHERE request_id=?", (request_id,))
+
+    def calendar_events(self, month):
+        with self.connect() as db:
+            return list(db.execute("""SELECT * FROM calendar_event WHERE day LIKE ?
+                                      ORDER BY day,time,title,id""", (month + "-%",)))
+
+    def save_calendar_event(self, title, day, start, note, event_id=None):
+        title = required(title, "Terminname")
+        try:
+            day = date.fromisoformat(day).isoformat()
+        except ValueError:
+            raise ValueError("Bitte ein gültiges Datum eingeben.") from None
+        start = start.strip()
+        if start:
+            if not re.fullmatch(r"[0-9]{1,2}:[0-9]{2}", start):
+                raise ValueError("Bitte eine Uhrzeit wie 09:30 eingeben.")
+            try:
+                start = time(*map(int, start.split(":"))).strftime("%H:%M")
+            except ValueError:
+                raise ValueError("Bitte eine Uhrzeit zwischen 00:00 und 23:59 eingeben.") from None
+        note = note.strip()
+        if len(note) > 500:
+            raise ValueError("Die Notiz darf höchstens 500 Zeichen enthalten.")
+        with self.connect(write=True) as db:
+            if event_id is None:
+                return db.execute("INSERT INTO calendar_event(title,day,time,note) VALUES (?,?,?,?)",
+                                  (title, day, start, note)).lastrowid
+            if not db.execute("UPDATE calendar_event SET title=?,day=?,time=?,note=? WHERE id=?",
+                              (title, day, start, note, event_id)).rowcount:
+                raise ValueError("Dieser Termin ist nicht mehr vorhanden.")
+            return event_id
+
+    def delete_calendar_event(self, event_id):
+        with self.connect(write=True) as db:
+            db.execute("DELETE FROM calendar_event WHERE id=?", (event_id,))
 
     def workplaces(self):
         with self.connect() as db:
