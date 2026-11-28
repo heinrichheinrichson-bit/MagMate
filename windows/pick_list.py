@@ -18,6 +18,7 @@ class PickList:
         self.capture_who = self.capture_cat = self.capture_model = self.capture_size = ""
         self.completed = tk.BooleanVar(value=False)
         self.selected_request = None
+        self.selected_plan_variant = None
 
     def render(self):
         app = self.app
@@ -230,33 +231,61 @@ class PickList:
                 app.text(panel,"Alles eingeplant. Die Stopps stehen in der Holansicht.",bg="#ffffff").pack(anchor="w",padx=9,pady=8)
                 return
             row, unplanned = variants[int(selected[0])]
-            places = {str(place["id"]):place for place in self.store.request_locations(row["variant_id"])}
-            footer = tk.Frame(panel,bg="#ffffff")
-            footer.pack(side="bottom",fill="x",padx=8,pady=6)
-            place_table = app.make_table(panel,[("hall","Halle",125),("place","Fach",90),("stock","Vor Ort",80),
-                ("plan","Eingeplant",90),("free","Frei planbar",105)],[
-                    (key,(place["hall"],place["code"],place["quantity"],place["planned"],
-                          max(0,place["quantity"]-place["planned"])),"") for key,place in places.items()
-                ])
-            place_table.pack(fill="both",expand=True,padx=8,pady=6)
+            self.selected_plan_variant = selected[0]
+            places = self.store.request_locations(row["variant_id"])
+            if not places:
+                app.text(panel, "Für diesen Artikel ist noch kein Lagerplatz erfasst.", bg="#ffffff").pack(
+                    anchor="w", padx=9, pady=8)
+                return
+            error = tk.StringVar()
+            tk.Label(panel, textvariable=error, bg="#ffffff", fg="#a13036", anchor="w").pack(
+                side="bottom", fill="x", padx=9, pady=(0, 4))
+            canvas = tk.Canvas(panel, bg="#ffffff", bd=0, highlightthickness=0)
+            scroll = ttk.Scrollbar(panel, orient="vertical", command=canvas.yview)
+            scroll.pack(side="right", fill="y")
+            canvas.pack(fill="both", expand=True)
+            canvas.configure(yscrollcommand=scroll.set)
+            listing = tk.Frame(canvas, bg="#ffffff", padx=8)
+            section = canvas.create_window(0, 0, window=listing, anchor="nw")
+            canvas.bind("<Configure>", lambda event: canvas.itemconfigure(section, width=event.width))
+            listing.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+            listing.grid_columnconfigure(0, weight=1)
 
-            def plan():
-                keys = place_table.tree.selection()
-                if not keys:
-                    return
-                place = places[keys[0]]
-                available = max(0,place["quantity"]-place["planned"])
-                self.change_amount("Menge einplanen", f'{place["hall"]} · {place["code"]} | {available} frei, {unplanned} offen',
-                    min(available,unplanned) or "",lambda value:self.store.plan_request(row["variant_id"],place["id"],value),
-                    "Menge zur Holliste hinzugefügt.")
-            app.button(footer,"Menge einplanen",plan,"#135f50","#ffffff").pack(side="right")
-            keys = place_table.tree.get_children()
-            if keys:
-                place_table.tree.selection_set(keys[0])
+            for index, place in enumerate(places):
+                available = max(0, place["quantity"] - place["planned"])
+                suggested = min(available, unplanned)
+                caption = f'{place["hall"]} · {place["code"]}  |  {available} frei'
+                if place["planned"]:
+                    caption += f' · {place["planned"]} eingeplant'
+                name = app.text(listing, caption, 10, bg="#ffffff", wraplength=385)
+                name.grid(row=index, column=0, sticky="w", padx=(2, 4), pady=3)
+                amount = ttk.Entry(listing, width=5)
+                amount.insert(0, str(suggested))
+                amount.grid(row=index, column=1, padx=(2, 5), pady=3)
+
+                def plan(target=place["id"], entry=amount):
+                    try:
+                        self.store.plan_request(row["variant_id"], target, entry.get())
+                    except (ValueError, sqlite3.Error) as problem:
+                        error.set(str(problem))
+                        return
+                    app.render()
+                    app.notice.set("Menge auf der Holliste.")
+
+                button = app.button(listing, "Auf die Holliste", plan, "#135f50", "#ffffff")
+                button.grid(row=index, column=2, sticky="e", pady=3)
+                if suggested:
+                    amount.bind("<Return>", lambda _, submit=plan: submit())
+                else:
+                    amount.configure(state="disabled")
+                    button.configure(state="disabled")
+                for widget in (name, amount, button):
+                    widget.bind("<MouseWheel>", lambda event: canvas.yview_scroll(-int(event.delta / 120), "units"))
 
         keys = table.tree.get_children()
         if keys:
-            table.tree.selection_set(keys[0])
+            selected = self.selected_plan_variant
+            table.tree.selection_set(selected if selected in keys else keys[0])
         table.tree.bind("<<TreeviewSelect>>",show)
         show()
 
