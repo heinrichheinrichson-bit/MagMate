@@ -1,12 +1,12 @@
-# MagMate für Windows 1.12
+# MagMate für Windows 1.13
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.12.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.13.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.12.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.13.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.12 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.13 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -85,6 +85,12 @@ Wurde seit dem Laden am selben Platz eine der gezählten Varianten bewegt, läss
 5. Falls eine Restmenge ausfällt, **Rest stornieren** wählen. Bereits gebuchte Lieferungen bleiben im Lager. In **Alle Positionen** sind auch gelieferte und stornierte Positionen sichtbar.
 
 Beispiel frische Demo: Der Sicherheitsschuh in Größe 44 startet mit 2 Paar. Bei Meldebestand 4 und Auffüllziel 12 schlägt MagMate 10 Paar vor. Werden 10 bestellt und 2 geliefert, zeigt die App 4 auf Lager und 8 unterwegs. Fallen die 8 aus und werden storniert, erscheinen sie wieder als Vorschlag.
+
+## Sammelbestellung im Nachschub
+
+Öffne **Nachschub → Sammelbestellung**. Hake die Varianten an, die du beim selben Lieferanten bestellt hast. Die Vorschlagsmengen sind vorausgefüllt und können angepasst werden. Die Auswahl zeigt die Bestellvorschläge aus der aktuellen Suche und Kategorie.
+
+Gib den Lieferanten einmal ein und klicke **Bestellung erfassen**. Ohne eigene Referenz vergibt MagMate bei mehreren Positionen eine gemeinsame Referenz. Die Positionen stehen danach unter **Bestellungen**. Bei einer gemeinsamen Lieferung kannst du dort **Lieferung buchen** verwenden. Falls du bei mehreren Lieferanten bestellst, erfasse je Lieferant eine Sammelbestellung.
 
 ## Lagerplätze und Umbuchung in der Vorführung
 

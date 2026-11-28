@@ -842,18 +842,29 @@ class Store:
                                       ORDER BY purchase.id DESC"""))
 
     def order(self, row_id, supplier, reference, amount):
+        return self.order_many(supplier, reference, {row_id: amount})[0]
+
+    def order_many(self, supplier, reference, positions):
         supplier = required(supplier, "Lieferant")
         reference = " ".join(reference.split())
         if len(reference) > 100:
             raise ValueError("Die Bestellreferenz darf höchstens 100 Zeichen enthalten.")
-        count = integer(amount, "Bestellmenge", 1)
+        if not positions:
+            raise ValueError("Bitte mindestens eine Position auswählen.")
+        if not reference and len(positions) > 1:
+            reference = f"SAM-{uuid4().hex[:10].upper()}"
+        timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        result = []
         with self.connect(write=True) as db:
-            row = db.execute("SELECT archived FROM variant WHERE id=?", (row_id,)).fetchone()
-            if row is None or row["archived"]:
-                raise ValueError("Wähle eine aktive Variante.")
-            return db.execute("""INSERT INTO purchase(variant_id,supplier,reference,ordered_at,quantity)
-                                 VALUES (?,?,?,?,?)""", (row_id, supplier, reference,
-                                 datetime.now().astimezone().isoformat(timespec="seconds"), count)).lastrowid
+            for row_id, amount in positions.items():
+                count = integer(amount, "Bestellmenge", 1)
+                row = db.execute("SELECT archived FROM variant WHERE id=?", (row_id,)).fetchone()
+                if row is None or row["archived"]:
+                    raise ValueError("Alle gewählten Varianten müssen aktiv sein.")
+                order_id = db.execute("""INSERT INTO purchase(variant_id,supplier,reference,ordered_at,quantity)
+                    VALUES (?,?,?,?,?)""", (row_id, supplier, reference, timestamp, count)).lastrowid
+                result.append(order_id)
+        return result
 
     def receive(self, purchase_id, place_id, amount):
         count = integer(amount, "Gelieferte Menge", 1)

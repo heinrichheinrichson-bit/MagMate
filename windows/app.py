@@ -10,6 +10,7 @@ from tkinter import ttk, filedialog, messagebox, font
 
 from labels import export_labels
 from goods_receipt import open_delivery
+from bulk_order import open_bulk_order
 from calendar_page import CalendarPage, WEEKDAYS
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
@@ -98,7 +99,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.12", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.13", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -305,7 +306,8 @@ class MagMate(tk.Tk):
         is_reorder = self.current == "Nachschub"
         if is_reorder:
             self.heading("Lieferantennachschub", "Gesamtbestand und offene Bestellungen bilden die Vorschläge.",
-                         [("Intern auffüllen", lambda: self.show("Intern auffüllen"), True)])
+                         [("Intern auffüllen", lambda: self.show("Intern auffüllen"), False),
+                          ("Sammelbestellung", self.bulk_order, True)])
         else:
             self.heading("Lager", "Bestand je Lagerort. Spaltenüberschrift zum Sortieren anklicken.",
                          [("QR-Etiketten", self.print_dialog, False), ("Neuer Artikel", lambda: self.edit_form("new"), True)])
@@ -770,6 +772,18 @@ class MagMate(tk.Tk):
         status.bind("<<ComboboxSelected>>", filter_orders)
         table.tree.bind("<<TreeviewSelect>>", show_order)
         refill()
+
+    def bulk_order(self):
+        rows = []
+        for key in self.stock_tree.get_children():
+            caption, _, _, proposed = self.stock_tree.item(key, "values")
+            if int(proposed):
+                rows.append((int(key), caption, int(proposed)))
+        if rows:
+            open_bulk_order(self, rows)
+        else:
+            messagebox.showinfo("Sammelbestellung", "In der aktuellen Ansicht gibt es keine Bestellvorschläge.",
+                                parent=self)
 
     def order_form(self, item=None):
         variants = {f'{row["name"]} · {row["label"]} ({row["code"]})': row["id"]
