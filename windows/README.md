@@ -1,18 +1,18 @@
-# MagMate für Windows 1.8
+# MagMate für Windows 1.8.1
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.8.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.8.1.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.8.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.8.1) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.8 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.8.1 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
 ## Besorgungsliste
 
-1. **Besorgungsliste → Erfassen** öffnen. Kürzel oder Name, Kategorie, Modell und Größe wählen. Die Menge startet bei 1, die Notiz ist optional. **Hinzufügen** speichert den Wunsch ohne Lagerplatz. Das Kürzel bleibt für weitere Wünsche derselben Person stehen. Über **Artikel suchen** kannst du direkt nach Begriffen wie `Schuh 44` oder einem Artikelcode suchen. Wähle einen Treffer über die Auswahlliste. Bei genau einem Treffer reicht Enter.
+1. **Besorgungsliste → Erfassen** öffnen. Kürzel oder Name, Kategorie, Modell und Größe wählen. Die Menge startet bei 1, die Notiz ist optional. **Hinzufügen** speichert den Wunsch ohne Lagerplatz. Das Kürzel bleibt für weitere Wünsche derselben Person stehen. Direkt unter **Für wen?** kannst du über **Artikel suchen** nach Begriffen wie `Schuh 44` oder einem Artikelcode suchen. Wähle einen Treffer über die Auswahlliste. Bei genau einem Treffer reicht Enter.
 2. Eine Anfrage auswählen. Unter der Liste zeigt MagMate die aktuellen Bestände je Halle und Lagerplatz. Wenn du die Ware direkt übergibst, klicke **Sofort ausgeben** und bestätige Platz und Menge. Die Ausgabe wird dann direkt gebucht.
 3. Unter **Holgang planen** fasst MagMate den noch ungeplanten Bedarf je Variante zusammen. MagMate zeigt je Fach die frei planbare Menge und trägt einen passenden Vorschlag ein. Klicke beim gewünschten Fach direkt **Auf die Holliste**. Wenn du nur einen Teil dort holen willst, ändere die Zahl vorher in derselben Zeile.
 4. **Holansicht** zeigt die gewählten Stopps nach Halle und Fach. Die **Holliste als PDF** enthält keine Namen oder Notizen. **Geholte Menge buchen** ändert den Bestand erst beim Holen und legt die Menge für die zuerst erfassten Anfragen bereit. Eine nicht geholte Teilmenge bleibt offen.

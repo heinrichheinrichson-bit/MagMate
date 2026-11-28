@@ -147,21 +147,22 @@ class PickList:
         variants = [row for row in self.store.variants() if not row["archived"]]
         categories = sorted({row["category"] for row in variants}, key=str.casefold)
         who, focus = app.field(form, "Für wen?", self.capture_who, row=1)
-        cat, cat_box = app.field(form, "Kategorie", self.capture_cat, options=categories, row=2)
-        model, model_box = app.field(form, "Artikelmodell", self.capture_model, options=[], row=3)
-        size, size_box = app.field(form, "Größe / Variante", self.capture_size, options=[], row=4)
-        qty, qty_box = app.field(form, "Menge", "1", row=5)
-        note, note_box = app.field(form, "Notiz (optional)", row=6)
+        catalog = {f'{row["name"]} · {row["label"]} ({row["code"]})': row for row in variants}
+        lookup = tk.StringVar()
+        app.text(form, "Artikel suchen", 10, "bold").grid(row=4, columnspan=2, sticky="w")
+        search = ttk.Combobox(form, textvariable=lookup, values=tuple(catalog), width=20)
+        search.grid(row=5, columnspan=2, sticky="ew", pady=(0, 4))
+
+        cat, cat_box = app.field(form, "Kategorie", self.capture_cat, options=categories, row=3)
+        model, model_box = app.field(form, "Artikelmodell", self.capture_model, options=[], row=4)
+        size, size_box = app.field(form, "Größe / Variante", self.capture_size, options=[], row=5)
+        qty, qty_box = app.field(form, "Menge", "1", row=6)
+        note, note_box = app.field(form, "Notiz (optional)", row=7)
         for box in (cat_box, model_box, size_box):
             box.configure(state="readonly", width=20)
         for box in (focus, qty_box, note_box):
             box.configure(width=20)
 
-        catalog = {f'{row["name"]} · {row["label"]} ({row["code"]})': row for row in variants}
-        lookup = tk.StringVar()
-        app.text(form, "Artikel suchen", 10, "bold").grid(row=14, columnspan=2, sticky="w")
-        search = ttk.Combobox(form, textvariable=lookup, values=tuple(catalog), width=20)
-        search.grid(row=15, columnspan=2, sticky="ew", pady=(0, 4))
 
         def matches():
             tokens = lookup.get().casefold().split()
