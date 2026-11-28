@@ -1,12 +1,12 @@
-# MagMate für Windows 1.15
+# MagMate für Windows 1.16
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.15.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.16.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.15.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.16.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.15 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.16 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -96,9 +96,11 @@ Im **Nachschub** kannst du nach Bestellbedarf oder Ware unterwegs filtern und di
 
 ## Bestellungen per Freitext
 
-Unter **Bestellungen → Freitext erfassen** gibst du Bezeichnung, Lieferant und Menge ein. Größe und Ausführung kannst du direkt in die Bezeichnung schreiben. Bestelldatum und Referenz funktionieren wie bei Lagerartikeln. Die Position ist in derselben Bestellliste sichtbar und kann auch bei Teillieferung oder Stornierung weiterverfolgt werden.
+Unter **Nachschub → Freitext erfassen** oder **Bestellungen → Freitext erfassen** gibst du Bezeichnung, Lieferant und Menge ein. Größe und Ausführung kannst du direkt in die Bezeichnung schreiben. Bestelldatum und Referenz funktionieren wie bei Lagerartikeln. Die Position ist in derselben Bestellliste sichtbar und kann auch bei Teillieferung oder Stornierung weiterverfolgt werden.
 
 Bei **Lieferung erfassen** wird die gelieferte Menge zur Bestellposition vermerkt. Freitextpositionen haben keinen Lagerbestand. Teile aus Freitext und Lagerartikeln mit derselben Referenz und demselben Lieferanten lassen sich gemeinsam als Lieferung erfassen.
+
+Im **Nachschub** findest du unter **Manuelle Bestellung** die beiden Schaltflächen **Lagerartikel erfassen** und **Freitext erfassen**. Bei der ersten stehen alle aktiven Varianten zur Auswahl, auch wenn für sie kein Bestellvorschlag angezeigt wird. Beide Wege stehen auch bei einer leeren Nachschubliste zur Verfügung.
 
 ## Sammelbestellung im Nachschub
 

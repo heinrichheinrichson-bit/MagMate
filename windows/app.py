@@ -103,7 +103,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.15", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.16", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -315,6 +315,12 @@ class MagMate(tk.Tk):
         else:
             self.heading("Lager", "Bestand je Lagerort. Spaltenüberschrift zum Sortieren anklicken.",
                          [("QR-Etiketten", self.print_dialog, False), ("Neuer Artikel", lambda: self.edit_form("new"), True)])
+        if is_reorder:
+            manual = tk.Frame(self.content, bg=BG)
+            manual.pack(fill="x", pady=(0, 8))
+            self.text(manual, "Manuelle Bestellung", 10, "bold").pack(side="left", padx=(0, 8))
+            self.button(manual, "Lagerartikel erfassen", self.order_form).pack(side="left", padx=(0, 5))
+            self.button(manual, "Freitext erfassen", lambda: self.order_form(manual=True)).pack(side="left")
         bar = tk.Frame(self.content, bg=BG)
         bar.pack(fill="x", pady=(0, 10))
         self.text(bar, "Suchen").pack(side="left", padx=(0, 6))
