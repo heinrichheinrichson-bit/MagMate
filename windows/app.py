@@ -5,7 +5,7 @@ import os
 import sqlite3
 import sys
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, font
 
 from labels import export_labels
 from goods_receipt import open_delivery
@@ -61,6 +61,9 @@ class MagMate(tk.Tk):
         self.stock_category = tk.StringVar(value="Alle Kategorien")
         self.stock_archive = tk.BooleanVar()
         self.stock_model = None
+        self.stock_sort = ("article", False)
+        self.stock_details = False
+        self.stock_selected_place = None
         self.selected_id = None
         self.selected_place = None
         self.selected_order = None
@@ -93,7 +96,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.8.1", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.9", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -243,6 +246,8 @@ class MagMate(tk.Tk):
 
     def open_stock(self, row_id, place_id=None):
         self.selected_place = place_id
+        self.stock_selected_place = place_id
+        self.stock_details = True
         self.stock_model = None
         self.stock_search.set("")
         self.stock_category.set("Alle Kategorien")
@@ -255,6 +260,7 @@ class MagMate(tk.Tk):
                       if row["product_id"] == product["id"] and not row["archived"]), None)
         if first:
             self.selected_place = None
+            self.stock_selected_place = None
             self.selected_id = first["id"]
             self.stock_model = product["id"]
             self.stock_search.set("")
@@ -268,7 +274,7 @@ class MagMate(tk.Tk):
             self.heading("Lieferantennachschub", "Gesamtbestand und offene Bestellungen bilden die Vorschläge.",
                          [("Intern auffüllen", lambda: self.show("Intern auffüllen"), True)])
         else:
-            self.heading("Lager", "Artikel, Varianten und Bestände verwalten.",
+            self.heading("Lager", "Bestand je Lagerort. Spaltenüberschrift zum Sortieren anklicken.",
                          [("QR-Etiketten", self.print_dialog, False), ("Neuer Artikel", lambda: self.edit_form("new"), True)])
         bar = tk.Frame(self.content, bg=BG)
         bar.pack(fill="x", pady=(0, 10))
@@ -285,6 +291,9 @@ class MagMate(tk.Tk):
             ttk.Checkbutton(bar, text="Archiv anzeigen", variable=self.stock_archive, command=self.update_stock_table).pack(side="left")
         if not is_reorder and self.stock_model is not None:
             self.button(bar, "Alle Modelle", self.clear_model).pack(side="left", padx=(7, 0))
+        if not is_reorder:
+            self.button(bar, "Gesamtübersicht" if self.stock_details else "Artikelaktionen",
+                        self.toggle_stock_details).pack(side="left", padx=(7, 0))
         self.search_box.bind("<KeyRelease>", lambda _: self.update_stock_table())
         self.categories.bind("<<ComboboxSelected>>", lambda _: self.update_stock_table())
         content = tk.Frame(self.content, bg=BG)
@@ -293,18 +302,39 @@ class MagMate(tk.Tk):
         content.grid_columnconfigure(0, weight=1)
         content.grid_rowconfigure(0, weight=1)
         shell.grid(row=0, column=0, sticky="nsew")
-        columns = [("article","Artikel / Variante",115),("shelf","Platzcode",85),("qty","Gesamt",68)]
         if is_reorder:
             columns = [("article","Artikel / Variante",128), ("qty","Gesamt",66),
                        ("ordered","Unterwegs",83), ("action","Bestellen",82)]
         else:
-            columns.append(("action","Status",83))
-        table = self.make_table(shell, columns, (), on_open=self.show_stock)
+            columns = [("article","Artikel / Variante",150), ("category","Kategorie",90),
+                       ("location","Lagerort",192), ("local","Vor Ort",62), ("total","Gesamt",60), ("status","Status",86)]
+        table = self.make_table(shell, columns, (), on_open=self.show_stock if is_reorder else None)
+        if not is_reorder:
+            table.tree.pack_forget()
+            vertical = next(widget for widget in table.winfo_children() if isinstance(widget, ttk.Scrollbar))
+            vertical.pack_forget()
+            horizontal = ttk.Scrollbar(table, orient="horizontal", command=table.tree.xview)
+            horizontal.pack(side="bottom", fill="x")
+            vertical.pack(side="right", fill="y")
+            table.tree.pack(side="left", fill="both", expand=True)
+            table.tree.configure(xscrollcommand=horizontal.set)
+            self.stock_columns = columns
+            for key, title, width in columns:
+                table.tree.column(key, minwidth=width)
+                table.tree.heading(key, command=lambda field=key: self.sort_stock(field))
+
+            def show_actions(event):
+                if event.keysym == "Return" or table.tree.identify_row(event.y):
+                    if not self.stock_details and table.tree.selection():
+                        self.toggle_stock_details()
+            table.tree.bind("<Double-1>", show_actions)
+            table.tree.bind("<Return>", show_actions)
         table.pack(fill="both", expand=True, padx=1, pady=1)
         self.stock_tree = table.tree
         self.stock_tree.bind("<<TreeviewSelect>>", self.stock_selection)
         detail_panel = self.card(content)
-        detail_panel.grid(row=0, column=1, sticky="ns", padx=(10, 0))
+        if is_reorder or self.stock_details:
+            detail_panel.grid(row=0, column=1, sticky="ns", padx=(10, 0))
         detail_panel.configure(width=246)
         detail_panel.pack_propagate(False)
         self.detail_canvas = tk.Canvas(detail_panel, bg=WHITE, bd=0, highlightthickness=0)
@@ -327,13 +357,26 @@ class MagMate(tk.Tk):
         self.stock_category.set("Alle Kategorien")
         self.render()
 
+    def toggle_stock_details(self):
+        self.stock_details = not self.stock_details
+        self.render()
+
+    def sort_stock(self, field):
+        key, descending = self.stock_sort
+        self.stock_sort = (field, not descending if key == field else False)
+        self.update_stock_table()
+
     def update_stock_table(self):
         text = self.stock_search.get().strip().casefold()
         category = self.stock_category.get()
         reorder = self.current == "Nachschub"
+        locations = self.store.stock_locations() if not reorder else {}
         records = []
+        listed_variants = set()
+        self.stock_rows = {}
         for row in self.store.variants():
-            if reorder and (row["archived"] or not (supplier_need(row) or row["on_order"])):
+            proposal = supplier_need(row)
+            if reorder and (row["archived"] or not (proposal or row["on_order"])):
                 continue
             if not reorder and self.stock_model is not None and row["product_id"] != self.stock_model:
                 continue
@@ -341,27 +384,75 @@ class MagMate(tk.Tk):
                 continue
             if category != "Alle Kategorien" and category != row["category"]:
                 continue
-            if text not in " ".join(row[key] for key in ("name", "label", "shelf", "code", "category")).casefold():
-                continue
-            status = "Archiviert" if row["archived"] else "Bestellen" if supplier_need(row) else "Unterwegs" if row["on_order"] else "In Ordnung"
+            status = ("Archiviert" if row["archived"] else "Bestellen" if proposal else
+                      "Bestellt" if row["on_order"] else "In Ordnung")
             caption = f'{row["name"]} · {row["label"]}'
-            values = (caption, row["quantity"], row["on_order"], supplier_need(row)) if reorder else (
-                caption, row["shelf"], row["quantity"], status)
-            records.append((str(row["id"]), values, "low" if supplier_need(row) and not row["archived"] else ""))
+            terms = " ".join(row[key] for key in ("name", "label", "code", "category")).casefold()
+            tag = "low" if proposal and not row["archived"] else ""
+            if reorder:
+                if text in f'{terms} {row["shelf"].casefold()}':
+                    key = str(row["id"])
+                    records.append((key, (caption, row["quantity"], row["on_order"], proposal), tag))
+                    self.stock_rows[key] = (row["id"], None)
+            else:
+                for place in locations.get(row["id"], [None]):
+                    location = "Kein Lagerort"
+                    if place:
+                        name = place["name"]
+                        if name == place["code"].removeprefix("FACH-"):
+                            name = f"Fach {name}"
+                        if place["same_name"] > 1:
+                            name += f' ({place["code"]})'
+                        location = f'{place["hall"]} · {name}'
+                    extra = f'{location} {place["code"] if place else ""}'.casefold()
+                    if text not in f"{terms} {extra}":
+                        continue
+                    place_id = place["id"] if place else None
+                    key = str(row["id"]) if row["id"] not in listed_variants else f'{row["id"]}:{place_id}'
+                    listed_variants.add(row["id"])
+                    values = (caption, row["category"], location, place["quantity"] if place else 0,
+                              row["quantity"], status)
+                    records.append((key, values, tag))
+                    self.stock_rows[key] = (row["id"], place_id)
+        if not reorder:
+            field, descending = self.stock_sort
+            column = [key for key, _, _ in self.stock_columns].index(field)
+            def sort_key(record):
+                value = record[1][column]
+                return value.casefold() if isinstance(value, str) else value
+            records.sort(key=sort_key, reverse=descending)
+            face = font.Font(self, family="Segoe UI", size=10)
+            for index, (key, title, minimum) in enumerate(self.stock_columns):
+                arrow = (" ▼" if descending else " ▲") if key == field else ""
+                self.stock_tree.heading(key, text=title + arrow)
+                if key in ("article", "category", "location", "status"):
+                    width = max((face.measure(record[1][index]) + 16 for record in records), default=minimum)
+                    self.stock_tree.column(key, minwidth=max(minimum, width))
         self.fill_table(self.stock_tree, records)
         ids = self.stock_tree.get_children()
-        candidate = str(self.selected_id)
-        selected = candidate if candidate in ids else (ids[0] if ids else "")
-        if selected:
+        candidate = next((key for key in ids if self.stock_rows[key] == (self.selected_id, self.stock_selected_place)),
+                         next((key for key in ids if self.stock_rows[key][0] == self.selected_id), None))
+        if candidate or ids:
+            selected = candidate or ids[0]
             self.stock_tree.selection_set(selected)
             self.stock_tree.see(selected)
-        self.stock_count.set(f"{len(records)} Varianten" if records else "Keine passenden Varianten.")
+        if records:
+            variants = len({variant_id for variant_id, _ in self.stock_rows.values()})
+            self.stock_count.set(f"{variants} Varianten" if reorder else f"{variants} Varianten · {len(records)} Zeilen")
+        else:
+            self.stock_count.set("Keine passenden Varianten.")
         self.stock_selection()
 
     def stock_selection(self, _=None):
         selection = self.stock_tree.selection()
-        row = self.store.one(int(selection[0])) if selection else None
-        self.selected_id = row["id"] if row else None
+        variant_id, place_id = self.stock_rows.get(selection[0], (None, None)) if selection else (None, None)
+        row = self.store.one(variant_id) if variant_id is not None else None
+        self.selected_id = variant_id
+        if self.current == "Lager":
+            self.stock_selected_place = place_id
+            self.selected_place = place_id
+        if self.current == "Lager" and not self.stock_details:
+            return
         for child in self.detail.winfo_children():
             child.destroy()
         if row is None:
@@ -381,17 +472,17 @@ class MagMate(tk.Tk):
         elif proposed:
             status = f"{proposed} extern bestellen"
         elif row["on_order"]:
-            status = f'{row["on_order"]} unterwegs'
+            status = f'Bestellt · {row["on_order"]} unterwegs'
         else:
             status = "Bestand in Ordnung"
         self.text(self.detail, status, 10, "bold", AMBER if proposed else "#e3f3eb", GOLD if proposed else GREEN,
                   padx=7, pady=4).pack(fill="x", padx=12, pady=7)
         if proposed and row["on_order"]:
             self.text(self.detail, f'{row["on_order"]} bereits unterwegs', 9, bg=WHITE, fg=MUTED).pack(anchor="w", padx=12)
-        self.text(self.detail, row["code"], 9, bg=WHITE, fg=MUTED).pack(fill="x", padx=12, pady=(0, 5))
+        self.text(self.detail, f'Artikelcode {row["code"]}', 9, bg=WHITE, fg=MUTED).pack(fill="x", padx=12, pady=(0, 5))
         self.text(self.detail, "Bestand je Lagerplatz", 11, "bold", WHITE).pack(anchor="w", padx=12, pady=(10, 3))
         for place in self.store.locations(row["id"]):
-            place_text = f'{place["hall"]} · {place["name"]}  |  {place["quantity"]}'
+            place_text = f'{place["hall"]} · {place["name"]}  |  {place["quantity"]}\n{place["code"]}'
             if place["threshold"] is not None and place["role"] == "Ausgabeplatz":
                 place_text += f'\nMeldebestand {place["threshold"]} · Ziel {place["target"]}'
             self.text(self.detail, place_text, 9, bg=WHITE, fg=MUTED, wraplength=197).pack(anchor="w", padx=12, pady=3)

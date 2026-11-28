@@ -510,6 +510,18 @@ class Store:
         except sqlite3.IntegrityError:
             raise ValueError("Diesen Lagerplatzcode gibt es bereits.") from None
 
+    def stock_locations(self):
+        locations = {}
+        with self.connect() as db:
+            rows = db.execute("""SELECT placement.variant_id, placement.quantity, place.id, place.code, place.name, place.hall,
+                                        (SELECT COUNT(*) FROM place sibling
+                                         WHERE sibling.hall=place.hall AND sibling.name=place.name) AS same_name
+                                 FROM placement JOIN place ON place.id=placement.place_id
+                                 ORDER BY place.hall,place.name,place.code""")
+            for row in rows:
+                locations.setdefault(row["variant_id"], []).append(row)
+        return locations
+
     def locations(self, row_id):
         with self.connect() as db:
             return list(db.execute("""SELECT place.*, placement.quantity, placement.threshold, placement.target

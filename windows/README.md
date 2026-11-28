@@ -1,14 +1,24 @@
-# MagMate für Windows 1.8.1
+# MagMate für Windows 1.9
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.8.1.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.9.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.8.1) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.9.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.8.1 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.9 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
+
+## Lagerübersicht
+
+**Lager** zeigt die Varianten und ihre Lagerorte direkt in der Tabelle. Hat ein Artikel mehrere Lagerorte, steht jeder Ort in einer eigenen Zeile, mit Halle, Fachname und der Menge **Vor Ort**. **Gesamt** ist der Bestand der Variante über alle Plätze und wiederholt sich bei mehreren Lagerorten. Auch zugeordnete Orte ohne Bestand sind mit 0 sichtbar.
+
+Klicke eine Spaltenüberschrift an, um nach Artikelname, Kategorie, Lagerort, Menge oder Status zu sortieren. Ein zweiter Klick dreht die Reihenfolge um. Über **Artikelaktionen**, Doppelklick oder Enter öffnest du die Buchungsaktionen und QR-Codes der ausgewählten Variante. **Gesamtübersicht** zeigt wieder die Tabelle in voller Breite.
+
+- **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
+- **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.
+- **Bestellen** weist auf zusätzlichen Nachschubbedarf hin. Bereits unterwegs befindliche Mengen werden dabei mitgerechnet.
 
 ## Besorgungsliste
 
