@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import re
 import sqlite3
+from uuid import uuid4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS product (
@@ -137,6 +138,10 @@ def shelf_code(value):
     if not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)*", shelf) or len(shelf) > 20:
         raise ValueError("Für das Fach Buchstaben, Ziffern und Bindestriche verwenden, etwa B-04.")
     return "FACH-" + shelf
+
+
+def place_title(name, hall):
+    return f"{hall} · {name}" if hall else name
 
 
 class Store:
@@ -288,7 +293,7 @@ class Store:
     def pick_groups(self):
         with self.connect() as db:
             return list(db.execute("""SELECT r.variant_id, p.place_id, product.name, variant.label,
-                                             place.hall, place.code AS place_code, SUM(p.quantity) AS pending,
+                                             place.hall, place.name AS place_name, place.code AS place_code, SUM(p.quantity) AS pending,
                                              COALESCE(placement.quantity,0) AS available
                                       FROM supply_plan p JOIN supply_request r ON r.id=p.request_id
                                       JOIN variant ON variant.id=r.variant_id JOIN product ON product.id=variant.product_id
@@ -496,19 +501,26 @@ class Store:
             return list(db.execute("SELECT * FROM place ORDER BY hall,name,code"))
 
     def save_place(self, code, name, hall, role, place_id=None):
-        code = shelf_code(code)
-        name, hall = required(name, "Lagerplatzname"), required(hall, "Halle oder Bereich")
+        name = required(name, "Bezeichnung")
+        hall = " ".join(hall.split())
+        if len(hall) > 100:
+            raise ValueError("Halle oder Bereich darf höchstens 100 Zeichen lang sein.")
         if role not in ("Hauptlager", "Ausgabeplatz"):
             raise ValueError("Bitte Hauptlager oder Ausgabeplatz auswählen.")
         try:
             with self.connect(write=True) as db:
                 if place_id is None:
-                    return db.execute("INSERT INTO place(code,name,hall,role) VALUES (?,?,?,?)",
-                                      (code, name, hall, role)).lastrowid
-                db.execute("UPDATE place SET name=?,hall=?,role=? WHERE id=?", (name, hall, role, place_id))
+                    return self._insert_place(db, name, hall, role, shelf_code(code) if code.strip() else "")
+                if not db.execute("UPDATE place SET name=?,hall=?,role=? WHERE id=?",
+                                  (name, hall, role, place_id)).rowcount:
+                    raise ValueError("Dieser Lagerplatz ist nicht mehr vorhanden.")
                 return place_id
         except sqlite3.IntegrityError:
-            raise ValueError("Diesen Lagerplatzcode gibt es bereits.") from None
+            raise ValueError("Dieser Lagerplatzcode ist schon vergeben.") from None
+
+    def _insert_place(self, db, name, hall, role, code=""):
+        return db.execute("INSERT INTO place(code,name,hall,role) VALUES (?,?,?,?)",
+                          (code or "ORT-" + uuid4().hex[:12].upper(), name, hall, role)).lastrowid
 
     def stock_locations(self):
         locations = {}
@@ -602,7 +614,7 @@ class Store:
                                         AND placement.quantity <= placement.threshold
                                       ORDER BY place.hall,place.name,product.name,variant.label"""))
 
-    def add(self, name, category, labels, shelf, initial, threshold, target, product_id=None):
+    def add(self, name, category, labels, shelf, initial, threshold, target, product_id=None, *, place_id=None):
         if product_id is None:
             name, category = required(name, "Artikelname"), required(category, "Kategorie")
         labels = [required(label, "Variante") for label in labels.split(",") if label.strip()]
@@ -610,7 +622,6 @@ class Store:
             raise ValueError("Bitte 1 bis 50 Varianten oder Größen eingeben.")
         if len(set(label.casefold() for label in labels)) != len(labels):
             raise ValueError("Eine Variante wurde mehrfach eingegeben.")
-        shelf = shelf_code(shelf)
         initial = integer(initial, "Anfangsbestand")
         threshold, target = self._limits(threshold, target)
         ids = []
@@ -620,7 +631,18 @@ class Store:
                     product_id = self._product(db, name, category)
                 elif not db.execute("SELECT 1 FROM product WHERE id=?", (product_id,)).fetchone():
                     raise ValueError("Der Artikel ist nicht mehr vorhanden.")
-                place_id = self._default_place(db, shelf)
+                if place_id is None:
+                    location_name = required(shelf, "Lagerplatz")
+                    existing = db.execute("""SELECT id FROM place WHERE code=? COLLATE NOCASE
+                                             OR (hall='Hauptlager' AND name=? COLLATE NOCASE)
+                                             ORDER BY code!=? COLLATE NOCASE,id LIMIT 1""",
+                                          (location_name, location_name, location_name)).fetchone()
+                    place_id = existing["id"] if existing else self._insert_place(
+                        db, location_name, "Hauptlager", "Hauptlager")
+                place = db.execute("SELECT code FROM place WHERE id=?", (place_id,)).fetchone()
+                if place is None:
+                    raise ValueError("Wähle einen vorhandenen Lagerplatz.")
+                shelf = place["code"]
                 for label in labels:
                     row_id = db.execute(
                         """INSERT INTO variant(product_id,label,shelf,code,quantity,threshold,target)

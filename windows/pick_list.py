@@ -303,7 +303,7 @@ class PickList:
                 cancelled = f' · {row["cancelled"]} gestrichen' if row["cancelled"] else ""
                 caption.configure(text=f'{row["name"]} · {row["label"]} · {row["planned"]} eingeplant{cancelled}')
                 locations = self.store.request_locations(row["variant_id"])
-                stock = " · ".join(f'{place["hall"]} / {place["code"]}: {place["quantity"]}' for place in locations if place["quantity"])
+                stock = " · ".join(f'{app.place_display(place)}: {place["quantity"]}' for place in locations if place["quantity"])
                 note.configure(text=(stock or "Kein Bestand vor Ort.") + ("\n" + row["note"] if row["note"] else ""))
             else:
                 caption.configure(text="Keine Anfragen in dieser Ansicht.")
@@ -345,7 +345,7 @@ class PickList:
         table = app.make_table(app.content, [
             ("hall","Halle / Bereich",120), ("place","Platz",103), ("item","Artikel / Größe",170),
             ("pending","Zu holen",66), ("available","Vor Ort",67)
-        ], [(str(index), (row["hall"], row["place_code"], f'{row["name"]} · {row["label"]}',
+        ], [(str(index), (row["hall"] or "–", row["place_name"], f'{row["name"]} · {row["label"]}',
                           row["pending"], row["available"]), "" if row["available"] >= row["pending"] else "low")
             for index, row in enumerate(rows)])
         table.pack(fill="both", expand=True)
@@ -421,7 +421,7 @@ class PickList:
             for index, place in enumerate(places):
                 available = max(0, place["quantity"] - place["planned"])
                 suggested = min(available, unplanned)
-                caption = f'{place["hall"]} · {place["code"]}  |  {available} frei'
+                caption = f'{app.place_display(place)}  |  {available} frei'
                 if place["planned"]:
                     caption += f' · {place["planned"]} eingeplant'
                 name = app.text(listing, caption, 10, bg="#ffffff", wraplength=385)
@@ -492,7 +492,7 @@ class PickList:
 
     def pick(self, row):
         self.change_amount("Geholte Menge buchen",
-            f'{row["name"]} · {row["label"]} · {row["place_code"]} | {row["pending"]} geplant, {row["available"]} vor Ort. '
+            f'{row["name"]} · {row["label"]} · {row["place_name"]} | {row["pending"]} geplant, {row["available"]} vor Ort. '
             "Bei einer Teilmenge werden die zuerst erfassten Anfragen zuerst bereitgelegt.",
             min(row["pending"], row["available"]) or "",
             lambda value: self.store.pick_requests(row["variant_id"], row["place_id"], value),
@@ -541,7 +541,7 @@ class PickList:
         for row in groups:
             item = f'{row["name"]} · {row["label"]}'
             records.append([Paragraph(escape(text), styles["Normal"]) for text in
-                            (row["hall"], row["place_code"], item, str(row["pending"]), str(row["available"]))])
+                            (row["hall"] or "–", row["place_name"], item, str(row["pending"]), str(row["available"]))])
         table = Table(records, colWidths=[108, 97, 172, 62, 62], repeatRows=1)
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dcece6")),

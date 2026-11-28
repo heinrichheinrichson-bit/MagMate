@@ -8,7 +8,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 
 def export_labels(path, variants, places=()):
-    labels = {place["code"]: f'{place["hall"]} · {place["name"]}' for place in places}
+    labels = {place["code"]: (f'{place["hall"]} · {place["name"]}' if place["hall"] else place["name"]) for place in places}
     labels.update({item["code"]: f'{item["name"]} · {item["label"]}' for item in variants})
     labels = list(labels.items())
     pdf = Canvas(str(path), pagesize=A4)
@@ -19,7 +19,7 @@ def export_labels(path, variants, places=()):
         pdf.setFont("Helvetica-Bold", 23)
         pdf.drawString(30, 796, "MagMate · QR-Etiketten")
         pdf.setFont("Helvetica", 11)
-        pdf.drawString(30, 776, "Fachcode filtert die Varianten. Artikelcode wählt eine Variante.")
+        pdf.drawString(30, 776, "Lagerplatz und Artikelvariante haben jeweils ein eigenes Etikett.")
         for index, (code, caption) in enumerate(labels[start:start + page_size]):
             x, y = 28 + (index % 4) * 136, 598 - floor(index / 4) * 160
             pdf.setStrokeColor(HexColor("#9baaa8"))

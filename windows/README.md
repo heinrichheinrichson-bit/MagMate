@@ -1,14 +1,20 @@
-# MagMate für Windows 1.9
+# MagMate für Windows 1.10
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.9.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.10.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.9.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.10.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.9 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.10 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
+
+## Lagerplätze ohne feste Fachnummern
+
+Unter **Lagerplätze → Neuer Lagerplatz** kannst du einen ganzen Ausgaberaum, einen Kasten, ein Regal oder einen anderen Lagerort anlegen. Gib als Bezeichnung ein, was ihr tatsächlich verwendet, etwa **Linker Kasten (bei der Tür)**. Halle oder Bereich sind optional. Die Rolle beschreibt, ob der Ort zum Hauptlager oder zur Ausgabe gehört.
+
+Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei Bedarf später exportieren. MagMate vergibt die Kennung dafür selbst und hält sie beim Umbenennen stabil. Vorhandene Lagerorte und Etiketten funktionieren weiter. In der Inhaltsliste stehen **Artikel / Variante** und **Menge hier**.
 
 ## Lagerübersicht
 
@@ -77,7 +83,7 @@ Bei aus Version 1.0 übernommenen Daten kannst du dein eigenes Beispiel anlegen.
 - **Entnahme**, **Zugang** und **Inventurkorrektur** gelten jeweils für den gewählten Platz. Der Gesamtbestand wird mitgeführt.
 - **Intern auffüllen** zeigt den Bedarf bis zum lokalen Auffüllziel und die dafür verfügbare Menge im Hauptlager. Der Vorschlag wird nach jeder Buchung neu berechnet. Bei mehreren Quellfächern kannst du die Menge in mehreren Schritten umbuchen.
 - **Lieferantennachschub** berücksichtigt den Gesamtbestand und die noch offenen Bestellmengen. Der **Nachschub am Ausgabeplatz** richtet sich nach der Menge, die tatsächlich vor Ort verfügbar ist.
-- **Neuer Artikel** unterstützt neue Kategorien und mehrere kommagetrennte Varianten. Beim Anlegen kannst du einen vorhandenen Lagerplatz wählen oder einen neuen Fachcode eingeben. Ein so neu erstelltes Fach wird zunächst dem Hauptlager zugeordnet. Halle und Typ kannst du unter **Lagerplätze** bearbeiten.
+- **Neuer Artikel** unterstützt neue Kategorien und mehrere kommagetrennte Varianten. Beim Anlegen kannst du einen vorhandenen Lagerplatz wählen oder einen Namen für einen neuen Lagerplatz eingeben. Der neue Platz wird zunächst dem Hauptlager zugeordnet. Halle und Rolle kannst du unter **Lagerplätze** bearbeiten.
 - **Archivieren** blendet eine Variante aus der aktiven Auswahl aus. Der Buchungsverlauf bleibt sichtbar. Über **Archiv anzeigen** kannst du sie reaktivieren.
 - **QR-Etiketten** exportiert Fach- und Artikelcodes als A4-PDF. Die Artikelcodes bleiben bei Umbuchungen gleich.
 - **Datenbank sichern** erstellt eine SQLite-Kopie. Zum Wiederherstellen MagMate schließen, den laufenden Datenstand separat sichern und die Sicherung unter **windows.sqlite3** in den Datenordner legen.
