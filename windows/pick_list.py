@@ -14,63 +14,122 @@ class PickList:
     def __init__(self, app):
         self.app = app
         self.store = app.store
-        self.view = "Anfragen"
+        self.view = "Erfassen"
+        self.capture_who = self.capture_cat = self.capture_model = self.capture_size = ""
         self.completed = tk.BooleanVar(value=False)
         self.selected_request = None
 
-    @staticmethod
-    def group(rows):
-        groups = {}
-        for row in rows:
-            if row["pending"]:
-                key = (row["place_id"], row["variant_id"])
-                if key not in groups:
-                    groups[key] = dict(row, pending=0)
-                groups[key]["pending"] += row["pending"]
-        return sorted(groups.values(), key=lambda row: (row["hall"], row["place_code"], row["name"], row["label"]))
-
     def render(self):
         app = self.app
-        app.heading("Besorgungsliste", "Anfragen sammeln, gemeinsam holen und gezielt ausgeben.",
-                    [("Neue Anfrage", self.add, True)])
+        app.heading("Besorgungsliste", "Anfragen erfassen, Holgang planen und ausgeben.")
         bar = tk.Frame(app.content, bg=app.content.cget("bg"))
         bar.pack(fill="x", pady=(0, 9))
-        for name in ("Anfragen", "Holansicht"):
+        for name in ("Erfassen", "Holgang planen", "Holansicht"):
             app.button(bar, name, lambda label=name: self.switch(label),
                        "#135f50" if name == self.view else "#ffffff",
                        "#ffffff" if name == self.view else "#172e32").pack(side="left", padx=(0, 5))
-        rows = self.store.requests()
         if self.view == "Holansicht":
-            groups = self.group(rows)
+            groups = self.store.pick_groups()
             app.button(bar, "Holliste als PDF", lambda: self.print_list(groups)).pack(side="right")
             self.pick_view(groups)
+        elif self.view == "Holgang planen":
+            self.plan_view()
         else:
             ttk.Checkbutton(bar, text="Erledigte anzeigen", variable=self.completed,
                             command=app.render).pack(side="right")
-            self.requests_view(rows)
+            area = tk.Frame(app.content, bg=app.content.cget("bg"))
+            area.pack(fill="both", expand=True)
+            capture = app.card(area)
+            capture.pack(side="left", fill="y", padx=(0, 8))
+            self.capture(capture)
+            requests = tk.Frame(area, bg=area.cget("bg"))
+            requests.pack(side="left", fill="both", expand=True)
+            self.requests_view(requests, self.store.requests())
+
+    def capture(self, parent):
+        app = self.app
+        form = tk.Frame(parent, bg=app.content.cget("bg"), padx=8, pady=8)
+        form.pack(fill="both", expand=True)
+        app.text(form, "Neue Anfrage", 13, "bold").grid(row=0, column=0, columnspan=2, sticky="w")
+        variants = [row for row in self.store.variants() if not row["archived"]]
+        categories = sorted({row["category"] for row in variants}, key=str.casefold)
+        who, focus = app.field(form, "Für wen?", self.capture_who, row=1)
+        cat, cat_box = app.field(form, "Kategorie", self.capture_cat, options=categories, row=2)
+        model, model_box = app.field(form, "Artikelmodell", self.capture_model, options=[], row=3)
+        size, size_box = app.field(form, "Größe / Variante", self.capture_size, options=[], row=4)
+        qty, qty_box = app.field(form, "Menge", "1", row=5)
+        note, note_box = app.field(form, "Notiz (optional)", row=6)
+        for box in (cat_box, model_box, size_box):
+            box.configure(state="readonly", width=20)
+        for box in (focus, qty_box, note_box):
+            box.configure(width=20)
+
+        def sizes(_=None):
+            options = [row["label"] for row in variants if row["category"] == cat.get() and row["name"] == model.get()]
+            size_box.configure(values=options)
+            if size.get() not in options:
+                size.set(options[0] if len(options) == 1 else "")
+            if _ is not None:
+                (qty_box if size.get() else size_box).focus_set()
+
+        def models(_=None):
+            options = sorted({row["name"] for row in variants if row["category"] == cat.get()}, key=str.casefold)
+            model_box.configure(values=options)
+            if model.get() not in options:
+                model.set(options[0] if len(options) == 1 else "")
+            sizes()
+            if _ is not None:
+                (size_box if model.get() else model_box).focus_set()
+
+        def add():
+            item = next((row for row in variants if (row["category"],row["name"],row["label"]) ==
+                         (cat.get(),model.get(),size.get())), None)
+            if item is None:
+                error.set("Bitte Kategorie, Modell und Größe wählen.")
+                return
+            try:
+                self.selected_request = self.store.add_request(item["id"],who.get(),qty.get(),note.get())
+            except (ValueError,sqlite3.Error) as problem:
+                error.set(str(problem))
+                return
+            self.capture_who,self.capture_cat,self.capture_model,self.capture_size = who.get(),cat.get(),model.get(),size.get()
+            app.render()
+            app.notice.set("Anfrage hinzugefügt.")
+
+        error = tk.StringVar()
+        tk.Label(form,textvariable=error,bg=form.cget("bg"),fg="#a13036",wraplength=185,
+                 justify="left").grid(row=14,columnspan=2,sticky="w")
+        app.button(form, "Hinzufügen", add, "#135f50", "#ffffff").grid(row=15,columnspan=2,sticky="ew",pady=(3,0))
+        cat_box.bind("<<ComboboxSelected>>", models)
+        model_box.bind("<<ComboboxSelected>>", sizes)
+        for control in (qty_box,note_box):
+            control.bind("<Return>", lambda _: add())
+        models()
+        focus.focus_set()
+        focus.selection_range(0,"end")
 
     def switch(self, view):
         self.view = view
         self.app.render()
 
-    def requests_view(self, rows):
+    def requests_view(self, parent, rows):
         app = self.app
         requests = {str(row["id"]):row for row in sorted(rows, key=lambda item: (item["recipient"].casefold(), item["id"]))
                     if self.completed.get() or row["pending"] or row["ready"]}
-        table = app.make_table(app.content, [
-            ("name","Für wen?",113), ("item","Artikel / Größe",140), ("pending","Offen",49),
-            ("ready","Bereit",53), ("issued","Ausgegeben",82)
+        table = app.make_table(parent, [
+            ("name","Für wen?",76), ("item","Artikel / Größe",110), ("pending","Offen",46),
+            ("ready","Bereit",48), ("issued","Ausg.",48)
         ], [(key, (row["recipient"], f'{row["name"]} · {row["label"]}', row["pending"], row["ready"], row["issued"]), "")
             for key, row in requests.items()])
         table.pack(fill="both", expand=True)
 
-        panel = app.card(app.content)
+        panel = app.card(parent)
         panel.pack(fill="x", pady=(8, 0))
         actions = tk.Frame(panel, bg="#ffffff")
         actions.pack(side="bottom", fill="x", padx=8, pady=(3, 7))
-        caption = app.text(panel, "", bg="#ffffff", wraplength=615)
+        caption = app.text(panel, "", bg="#ffffff", wraplength=360)
         caption.pack(fill="x", padx=10, pady=(7, 1))
-        note = app.text(panel, "", size=9, bg="#ffffff", wraplength=615)
+        note = app.text(panel, "", size=9, bg="#ffffff", wraplength=360)
         note.pack(fill="x", padx=10, pady=(0, 3))
 
         def active(callback):
@@ -79,13 +138,14 @@ class PickList:
                 callback(requests[selected[0]])
 
         issue = app.button(actions, "Ausgabe bestätigen", lambda: active(self.issue), "#135f50", "#ffffff")
-        issue.pack(side="left")
+        issue.grid(row=0,column=1,sticky="ew",padx=(3,0))
         cancel = app.button(actions, "Offen streichen", lambda: active(self.cancel))
-        cancel.pack(side="left", padx=5)
+        cancel.grid(row=1,column=0,sticky="ew",pady=(4,0))
         restore = app.button(actions, "Zurück ins Lager", lambda: active(self.restore))
-        restore.pack(side="left")
-        move = app.button(actions, "Holplatz ändern", lambda: active(self.change_place))
-        move.pack(side="left", padx=5)
+        restore.grid(row=1,column=1,sticky="ew",padx=(3,0),pady=(4,0))
+        direct = app.button(actions, "Sofort ausgeben", lambda: active(self.issue_now))
+        direct.grid(row=0,column=0,sticky="ew")
+        actions.grid_columnconfigure((0,1),weight=1)
 
         def update(_=None):
             selected = table.tree.selection()
@@ -94,11 +154,13 @@ class PickList:
             issue.configure(state="normal" if row and row["ready"] else "disabled")
             cancel.configure(state="normal" if row and row["pending"] else "disabled")
             restore.configure(state="normal" if row and row["ready"] else "disabled")
-            move.configure(state="normal" if row and row["pending"] and not row["ready"] else "disabled")
+            direct.configure(state="normal" if row and row["pending"] else "disabled")
             if row:
                 cancelled = f' · {row["cancelled"]} gestrichen' if row["cancelled"] else ""
-                caption.configure(text=f'{row["recipient"]} · {row["hall"]} · {row["place_code"]}{cancelled}')
-                note.configure(text=row["note"])
+                caption.configure(text=f'{row["name"]} · {row["label"]} · {row["planned"]} eingeplant{cancelled}')
+                locations = self.store.request_locations(row["variant_id"])
+                stock = " · ".join(f'{place["hall"]} / {place["code"]}: {place["quantity"]}' for place in locations if place["quantity"])
+                note.configure(text=(stock or "Kein Bestand vor Ort.") + ("\n" + row["note"] if row["note"] else ""))
             else:
                 caption.configure(text="Keine Anfragen in dieser Ansicht.")
                 note.configure(text="")
@@ -127,63 +189,97 @@ class PickList:
 
         panel = app.card(app.content)
         panel.pack(fill="x", pady=(8, 0))
-        app.text(panel, "Beim Holen wird der Bestand am gewählten Platz gebucht." if rows else "Alles geholt. Es sind keine Mengen offen.",
+        app.text(panel, "Gebucht wird beim Holen." if rows else "Keine geplanten Stopps.",
                  bg="#ffffff").pack(side="left", padx=10, pady=9)
         action = app.button(panel, "Geholte Menge buchen", pick_selected, "#135f50", "#ffffff")
         action.pack(side="right", padx=8, pady=6)
+        def remove_plan():
+            keys = table.tree.selection()
+            if keys:
+                row = rows[int(keys[0])]
+                self.store.unplan_requests(row["variant_id"],row["place_id"])
+                app.render()
+                app.notice.set("Holplanung aufgehoben. Anfrage bleibt offen.")
+
+        undo = app.button(panel,"Planung aufheben",remove_plan)
+        undo.pack(side="right",pady=6)
+        undo.configure(state="normal" if rows else "disabled")
         action.configure(state="normal" if rows else "disabled")
         if rows:
             table.tree.selection_set("0")
 
-    def add(self):
+    def plan_view(self):
         app = self.app
-        variants = {f'{row["name"]} · {row["label"]} ({row["code"]})': row["id"]
-                    for row in self.store.variants() if not row["archived"]}
-        places = app.place_choices(self.store.places())
+        variants = {}
+        for row in self.store.requests():
+            if row["pending"] > row["planned"]:
+                group = variants.setdefault(row["variant_id"], [row,0])
+                group[1] += row["pending"] - row["planned"]
+        table = app.make_table(app.content, [("item","Artikel / Größe",250),("pending","Noch einzuplanen",135)], [
+            (str(key),(f'{row["name"]} · {row["label"]}',unplanned),"") for key,(row,unplanned) in variants.items()])
+        table.tree.configure(height=5)
+        table.pack(fill="x")
+        panel = app.card(app.content)
+        panel.pack(fill="both",expand=True,pady=(8,0))
+
+        def show(_=None):
+            for child in panel.winfo_children():
+                child.destroy()
+            selected = table.tree.selection()
+            if not selected:
+                app.text(panel,"Alles eingeplant. Die Stopps stehen in der Holansicht.",bg="#ffffff").pack(anchor="w",padx=9,pady=8)
+                return
+            row, unplanned = variants[int(selected[0])]
+            places = {str(place["id"]):place for place in self.store.request_locations(row["variant_id"])}
+            footer = tk.Frame(panel,bg="#ffffff")
+            footer.pack(side="bottom",fill="x",padx=8,pady=6)
+            place_table = app.make_table(panel,[("hall","Halle",125),("place","Fach",90),("stock","Vor Ort",80),
+                ("plan","Eingeplant",90),("free","Frei planbar",105)],[
+                    (key,(place["hall"],place["code"],place["quantity"],place["planned"],
+                          max(0,place["quantity"]-place["planned"])),"") for key,place in places.items()
+                ])
+            place_table.pack(fill="both",expand=True,padx=8,pady=6)
+
+            def plan():
+                keys = place_table.tree.selection()
+                if not keys:
+                    return
+                place = places[keys[0]]
+                available = max(0,place["quantity"]-place["planned"])
+                self.change_amount("Menge einplanen", f'{place["hall"]} · {place["code"]} | {available} frei, {unplanned} offen',
+                    min(available,unplanned) or "",lambda value:self.store.plan_request(row["variant_id"],place["id"],value),
+                    "Menge zur Holliste hinzugefügt.")
+            app.button(footer,"Menge einplanen",plan,"#135f50","#ffffff").pack(side="right")
+            keys = place_table.tree.get_children()
+            if keys:
+                place_table.tree.selection_set(keys[0])
+
+        keys = table.tree.get_children()
+        if keys:
+            table.tree.selection_set(keys[0])
+        table.tree.bind("<<TreeviewSelect>>",show)
+        show()
+
+    def issue_now(self, row):
+        app = self.app
+        places = app.place_choices([place for place in self.store.request_locations(row["variant_id"]) if place["quantity"]])
+        if not places:
+            messagebox.showinfo("Sofort ausgeben","Für diese Variante ist kein Bestand vorhanden.",parent=app)
+            return
 
         def save():
-            if model.get() not in variants or place.get() not in places:
-                raise ValueError("Bitte Artikelvariante und Lagerplatz auswählen.")
-            self.selected_request = self.store.add_request(variants[model.get()], places[place.get()],
-                                                           recipient.get(), amount.get(), note.get())
-            self.switch("Anfragen")
-            app.notice.set("Anfrage erfasst.")
-
-        window, form = app.dialog("Neue Anfrage", "Artikel und Größe wählen. Ein kurzer Name oder ein Kürzel reicht.",
-                                  "Erfassen", save)
-        recipient, focus = app.field(form, "Für wen?", row=0)
-        model, selector = app.field(form, "Artikel / Größe", options=list(variants), row=1)
-        selector.configure(state="readonly")
-        place, place_picker = app.field(form, "Holen aus", options=list(places), row=2)
-        place_picker.configure(state="readonly")
-        amount, _ = app.field(form, "Menge", "1", row=3)
-        note, _ = app.field(form, "Notiz (optional)", row=4)
-
-        def update(_=None):
-            locations = self.store.locations(variants[model.get()])
-            stock = {location["id"]: location["quantity"] for location in locations}
-            choices = sorted(places, key=lambda choice: -stock.get(places[choice], 0))
-            place_picker.configure(values=choices)
-            place.set(choices[0] if choices and stock.get(places[choices[0]], 0) else "")
-        selector.bind("<<ComboboxSelected>>", update)
-        app.open_dialog(window, focus)
-
-    def change_place(self, row):
-        app = self.app
-        places = app.place_choices(self.store.places())
-
-        def save():
-            if choice.get() not in places:
-                raise ValueError("Bitte einen Lagerplatz wählen.")
-            self.store.move_request(row["id"], places[choice.get()])
+            if place.get() not in places:
+                raise ValueError("Bitte den Platz wählen, aus dem du direkt ausgibst.")
+            self.store.issue_direct(row["id"],places[place.get()],amount.get())
             app.render()
-            app.notice.set("Holplatz geändert.")
+            app.notice.set("Direktausgabe gebucht.")
 
-        current = next((name for name, place in places.items() if place == row["place_id"]), "")
-        window, form = app.dialog("Holplatz ändern", f'{row["name"]} · {row["label"]}', "Speichern", save)
-        choice, focus = app.field(form, "Holen aus", current, options=list(places))
+        window,form = app.dialog("Sofort ausgeben",f'{row["recipient"]} · {row["name"]} · {row["label"]}',
+                                "Ausgeben",save)
+        place,focus = app.field(form,"Aus welchem Platz?",next(iter(places)) if len(places)==1 else "",options=list(places))
         focus.configure(state="readonly")
-        app.open_dialog(window, focus)
+        amount,entry = app.field(form,"Menge","1")
+        app.open_dialog(window,entry if place.get() else focus)
 
     def change_amount(self, title, description, amount, operation, notice):
         app = self.app
@@ -200,7 +296,7 @@ class PickList:
 
     def pick(self, row):
         self.change_amount("Geholte Menge buchen",
-            f'{row["name"]} · {row["label"]} · {row["place_code"]} | {row["pending"]} offen, {row["available"]} vor Ort. '
+            f'{row["name"]} · {row["label"]} · {row["place_code"]} | {row["pending"]} geplant, {row["available"]} vor Ort. '
             "Bei einer Teilmenge werden die zuerst erfassten Anfragen zuerst bereitgelegt.",
             min(row["pending"], row["available"]) or "",
             lambda value: self.store.pick_requests(row["variant_id"], row["place_id"], value),
@@ -212,7 +308,7 @@ class PickList:
                            "Ausgabe bestätigt.")
 
     def restore(self, row):
-        self.change_amount("Zurück ins Lager", f'Die bereite Menge wird am Platz {row["place_code"]} wieder eingebucht.',
+        self.change_amount("Zurück ins Lager", "Die bereite Menge wird am ursprünglichen Holplatz wieder eingebucht.",
                            row["ready"], lambda value: self.store.return_request(row["id"], value),
                            "Menge zurückgebucht.")
 

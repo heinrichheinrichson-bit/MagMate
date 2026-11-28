@@ -1,23 +1,24 @@
-# MagMate für Windows 1.5
+# MagMate für Windows 1.6
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.5.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.6.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.5.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.6.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.5 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.6 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
 ## Besorgungsliste
 
-1. Unter **Besorgungsliste → Neue Anfrage** ein Kürzel oder einen Namen, Artikel und Größe, Menge und Holplatz eingeben. Eine Notiz ist optional.
-2. **Holansicht** öffnen. MagMate fasst offene Mengen je Artikelvariante und Lagerplatz zusammen. Über **Holliste als PDF** kannst du die Liste ohne Namen ausdrucken.
-3. **Geholte Menge buchen** zieht die tatsächlich geholte Menge vom gewählten Lagerplatz ab und markiert sie als **Bereit**. Bei einer Teilmenge werden die zuerst erfassten Anfragen zuerst bedient. Fehlende Stücke bleiben offen.
-4. Unter **Anfragen** stehen die Mengen pro Person. **Ausgabe bestätigen** setzt die übergebene Menge auf **Ausgegeben**. Dieselbe Menge wird dabei nicht erneut vom Lager abgezogen.
+1. **Besorgungsliste → Erfassen** öffnen. Kürzel oder Name, Kategorie, Modell und Größe wählen. Die Menge startet bei 1, die Notiz ist optional. **Hinzufügen** speichert den Wunsch ohne Lagerplatz. Das Kürzel bleibt für weitere Wünsche derselben Person stehen.
+2. Eine Anfrage auswählen. Unter der Liste zeigt MagMate die aktuellen Bestände je Halle und Lagerplatz. Wenn du die Ware direkt übergibst, klicke **Sofort ausgeben** und bestätige Platz und Menge. Die Ausgabe wird dann direkt gebucht.
+3. Unter **Holgang planen** fasst MagMate den noch ungeplanten Bedarf je Variante zusammen. Wähle einen Lagerplatz und die Menge, die du dort holen willst. Eine Variante kann auf mehrere Plätze verteilt werden. Bereits geplante Mengen zählen bei der Anzeige **Frei planbar** mit.
+4. **Holansicht** zeigt die gewählten Stopps nach Halle und Fach. Die **Holliste als PDF** enthält keine Namen oder Notizen. **Geholte Menge buchen** ändert den Bestand erst beim Holen und legt die Menge für die zuerst erfassten Anfragen bereit. Eine nicht geholte Teilmenge bleibt offen.
+5. Zurück unter **Erfassen** bei der Übergabe **Ausgabe bestätigen** klicken. Der Bestand wurde beim Holen schon gebucht. Bereitgelegte Mengen kannst du auch an ihre ursprünglichen Plätze zurückbuchen.
 
-Bei einem Engpass hilft **Holplatz ändern**, solange für die Anfrage keine Menge mehr bereitliegt. Über **Offen streichen** kannst du eine offene Menge absagen. **Zurück ins Lager** bucht bereitgelegte Stücke wieder am ursprünglichen Platz ein. Abgeschlossene Anfragen sind über **Erledigte anzeigen** erreichbar.
+Unter **Holansicht → Planung aufheben** kannst du einen Stopp wieder aus der Planung nehmen. Die dazugehörigen Wünsche bleiben offen. Beim Update von 1.5 werden bisherige offene Holplätze als bestehende Planung übernommen. Erfasste, bereitgelegte und ausgegebene Mengen bleiben erhalten.
 
 ## Arbeitsplatzprofile
 
