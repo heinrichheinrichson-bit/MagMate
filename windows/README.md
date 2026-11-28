@@ -1,14 +1,22 @@
-# MagMate für Windows 1.16
+# MagMate für Windows 1.17
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.16.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.17.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.16.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.17.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.16 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.17 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
+
+## Kontakte
+
+Unter **Kontakte** kannst du nach Namen, Firmen, E-Mail-Adressen, Telefonnummern und Notizen suchen. Klicke auf eine Spaltenüberschrift, um die Liste zu sortieren. Für einen neuen Kontakt genügt der Name. Firma, E-Mail, Telefon und Notiz sind optional. Kontakte lassen sich bearbeiten oder nach Rückfrage löschen.
+
+Wähle einen Eintrag und klicke unten auf die E-Mail-Adresse. Windows öffnet einen Entwurf in der für E-Mail-Links eingerichteten App. Über **E-Mail kopieren** oder **Telefon kopieren** übernimmst du die jeweilige Angabe in die Zwischenablage.
+
+Beim ersten Start mit dieser Version erscheinen drei fiktive Musterkontakte mit reservierten Beispieldomains. Du kannst sie bearbeiten oder löschen. Kontakte liegen lokal in der MagMate-Datenbank und werden mitgesichert.
 
 ## Kalender
 

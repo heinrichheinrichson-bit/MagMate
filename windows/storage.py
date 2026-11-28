@@ -109,6 +109,14 @@ CREATE TABLE IF NOT EXISTS supply_ready (
     quantity INTEGER NOT NULL CHECK(quantity > 0),
     PRIMARY KEY(request_id,place_id)
 );
+CREATE TABLE IF NOT EXISTS contact (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    company TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS calendar_event (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
@@ -178,6 +186,12 @@ class Store:
                     SELECT id,variant_id,supplier,reference,ordered_at,quantity,received,cancelled FROM purchase_previous""")
                 db.execute("DROP TABLE purchase_previous")
                 db.execute(PURCHASE_INDEX)
+            if db.execute("INSERT OR IGNORE INTO settings VALUES ('kontaktmuster_1')").rowcount:
+                db.executemany("INSERT INTO contact(name,company,email,note) VALUES (?,?,?,?)", (
+                    ("Musterkontakt · Arbeitskleidung", "Mustertextil", "service@mustertextil.example", "Beispiel für Größentausch und Nachbestellungen."),
+                    ("Musterkontakt · Lieferdienst", "Musterlogistik", "dispo@musterlogistik.example", "Beispiel für Liefertermine und Rückfragen."),
+                    ("Musterkontakt · Wäscherei", "Musterwäsche", "abholung@musterwaesche.example", "Beispiel für die wöchentliche Abholung."),
+                ))
             fresh = db.execute("INSERT OR IGNORE INTO settings VALUES ('initialisiert')").rowcount
             if fresh:
                 for group in json.loads(demo_path.read_text(encoding="utf-8")):
@@ -459,6 +473,32 @@ class Store:
             if not changed:
                 raise ValueError("Diese Anfrage hat keine offene Menge.")
             db.execute("DELETE FROM supply_plan WHERE request_id=?", (request_id,))
+
+    def contacts(self):
+        with self.connect() as db:
+            return list(db.execute("SELECT * FROM contact ORDER BY name COLLATE NOCASE,id"))
+
+    def save_contact(self, name, company, email, phone, note, contact_id=None):
+        name = required(name, "Name")
+        company, email, phone, note = (value.strip() for value in (company, email, phone, note))
+        if email and not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", email):
+            raise ValueError("Bitte eine gültige E-Mail-Adresse eingeben.")
+        if any(len(value) > 254 for value in (name, company, email, phone)):
+            raise ValueError("Name, Firma, E-Mail und Telefon dürfen höchstens 254 Zeichen lang sein.")
+        if len(note) > 2000:
+            raise ValueError("Die Notiz darf höchstens 2000 Zeichen lang sein.")
+        with self.connect(write=True) as db:
+            fields = (name, company, email, phone, note)
+            if contact_id is None:
+                return db.execute("INSERT INTO contact(name,company,email,phone,note) VALUES (?,?,?,?,?)", fields).lastrowid
+            if not db.execute("UPDATE contact SET name=?,company=?,email=?,phone=?,note=? WHERE id=?",
+                              (*fields, contact_id)).rowcount:
+                raise ValueError("Dieser Kontakt ist nicht mehr vorhanden.")
+            return contact_id
+
+    def delete_contact(self, contact_id):
+        with self.connect(write=True) as db:
+            db.execute("DELETE FROM contact WHERE id=?", (contact_id,))
 
     def calendar_events(self, month):
         first = date.fromisoformat(month + "-01")
