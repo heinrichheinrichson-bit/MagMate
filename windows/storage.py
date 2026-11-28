@@ -249,6 +249,33 @@ class Store:
             return db.execute("""INSERT INTO supply_request(variant_id,recipient,note,quantity)
                                  VALUES (?,?,?,?)""", (row_id, recipient, note, amount)).lastrowid
 
+    def add_starter_kit(self, workplace_id, recipient, selections):
+        recipient = required(recipient, "Für wen")
+        with self.connect(write=True) as db:
+            profile = db.execute("SELECT name,demo FROM workplace WHERE id=?", (workplace_id,)).fetchone()
+            if profile is None:
+                raise ValueError("Wähle ein Arbeitsplatzprofil.")
+            equipment = db.execute("""SELECT wp.*, product.name FROM workplace_product wp
+                                       JOIN product ON product.id=wp.product_id
+                                       WHERE workplace_id=? ORDER BY product.name,product.id""", (workplace_id,)).fetchall()
+            if not equipment:
+                raise ValueError("Dem Arbeitsplatz sind noch keine Artikel zugeordnet.")
+            if {item["product_id"] for item in equipment} != set(selections):
+                raise ValueError("Die Ausrüstung im Profil hat sich geändert. Bitte öffne die Erstausstattung erneut.")
+            ids = []
+            for item in equipment:
+                variant, amount = selections[item["product_id"]]
+                amount = integer(amount, f'Menge für {item["name"]}', 1)
+                if not db.execute("SELECT 1 FROM variant WHERE id=? AND product_id=? AND NOT archived",
+                                  (variant, item["product_id"])).fetchone():
+                    raise ValueError(f'Bitte eine aktive Größe oder Variante für „{item["name"]}“ auswählen.')
+                roles = " und ".join(label for label, key in (("Ausgabe", "issue"), ("Tragepflicht", "wear")) if item[key])
+                demo = " · Fiktives Profil" if profile["demo"] else ""
+                note = f'Erstausstattung · {profile["name"]} · {roles}{demo}'
+                ids.append(db.execute("""INSERT INTO supply_request(variant_id,recipient,note,quantity)
+                                         VALUES (?,?,?,?)""", (variant, recipient, note, amount)).lastrowid)
+        return ids
+
     def request_locations(self, row_id):
         with self.connect() as db:
             return list(db.execute("""SELECT place.*, placement.quantity AS quantity,

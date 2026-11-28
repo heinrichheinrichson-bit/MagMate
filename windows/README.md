@@ -1,12 +1,12 @@
-# MagMate für Windows 1.6.1
+# MagMate für Windows 1.7
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.6.1.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.7.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.6.1) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.7.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.6.1 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.7 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -19,6 +19,12 @@ Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim erste
 5. Zurück unter **Erfassen** bei der Übergabe **Ausgabe bestätigen** klicken. Der Bestand wurde beim Holen schon gebucht. Bereitgelegte Mengen kannst du auch an ihre ursprünglichen Plätze zurückbuchen.
 
 Unter **Holansicht → Planung aufheben** kannst du einen Stopp wieder aus der Planung nehmen. Die dazugehörigen Wünsche bleiben offen. Beim Update von 1.5 werden bisherige offene Holplätze als bestehende Planung übernommen. Erfasste, bereitgelegte und ausgegebene Mengen bleiben erhalten.
+
+## Erstausstattung
+
+Öffne **Besorgungsliste → Erstausstattung**, gib das Kürzel oder den Namen ein und wähle den Arbeitsplatz. MagMate übernimmt alle Artikel aus dem gewählten Arbeitsplatzprofil in den Vorschlag, einschließlich der Einträge mit Tragepflicht. Die Kennzeichnung steht direkt am Artikel und bleibt als Notiz in der Besorgungsliste sichtbar.
+
+Wähle die Größen und passe bei Bedarf die mit 1 vorbelegten Mengen an. **Alles zur Besorgungsliste** erfasst die Ausstattung gemeinsam. Sie bleibt bis zur Ausgabe oder Holplanung offen. Beim Erfassen wird noch kein Lagerbestand gebucht. Die Musterprofile sind als fiktive Beispiele gekennzeichnet.
 
 ## Arbeitsplatzprofile
 

@@ -22,7 +22,8 @@ class PickList:
 
     def render(self):
         app = self.app
-        app.heading("Besorgungsliste", "Anfragen erfassen, Holgang planen und ausgeben.")
+        app.heading("Besorgungsliste", "Anfragen erfassen, Holgang planen und ausgeben.",
+                    [("Erstausstattung", self.starter_kit, True)])
         bar = tk.Frame(app.content, bg=app.content.cget("bg"))
         bar.pack(fill="x", pady=(0, 9))
         for name in ("Erfassen", "Holgang planen", "Holansicht"):
@@ -46,6 +47,97 @@ class PickList:
             requests = tk.Frame(area, bg=area.cget("bg"))
             requests.pack(side="left", fill="both", expand=True)
             self.requests_view(requests, self.store.requests())
+
+    def starter_kit(self):
+        app = self.app
+        profiles = {f'{row["name"]} · {row["area"] or "Ohne Bereich"} ({"Demo " if row["demo"] else ""}Nr. {row["id"]})': row
+                    for row in self.store.workplaces()}
+        if not profiles:
+            messagebox.showinfo("Erstausstattung",
+                                "Lege zuerst ein Arbeitsplatzprofil mit Ausrüstung an.", parent=app)
+            return
+        rows = {}
+
+        def save():
+            profile = profiles.get(workplace.get())
+            if profile is None:
+                raise ValueError("Bitte einen Arbeitsplatz wählen.")
+            ids = self.store.add_starter_kit(profile["id"], who.get(), {
+                product_id: (sizes.get(chosen.get()), quantity.get())
+                for product_id, (sizes, chosen, quantity) in rows.items()
+            })
+            self.selected_request = ids[0]
+            self.view = "Erfassen"
+            app.render()
+            app.notice.set(f"{len(ids)} Artikel zur Besorgungsliste hinzugefügt.")
+
+        window, form = app.dialog("Erstausstattung",
+                                  "Arbeitsplatz wählen, Größen ergänzen und alles zusammen übernehmen.",
+                                  "Alles zur Besorgungsliste", save)
+        who, focus = app.field(form, "Für wen?", row=0)
+        workplace, selector = app.field(form, "Arbeitsplatz", options=list(profiles), row=1)
+        selector.configure(state="readonly")
+        status = tk.StringVar(value="Wähle den Arbeitsplatz für die Erstausstattung.")
+        tk.Label(form, textvariable=status, bg=form.cget("bg"), fg="#4a6467", anchor="w").grid(
+            row=4, columnspan=2, sticky="ew", pady=(3, 0))
+        wrapper = tk.Frame(form, bg="#ffffff")
+        wrapper.grid(row=5, columnspan=2, sticky="ew", pady=(6, 2))
+        canvas = tk.Canvas(wrapper, bg="#ffffff", height=205, width=440, bd=0, highlightthickness=0)
+        scroll = ttk.Scrollbar(wrapper, orient="vertical", command=canvas.yview)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        canvas.configure(yscrollcommand=scroll.set)
+        listing = tk.Frame(canvas, bg="#ffffff", padx=6)
+        target = canvas.create_window(0, 0, window=listing, anchor="nw")
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(target, width=event.width))
+        listing.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+        listing.grid_columnconfigure(0, weight=1)
+
+        def wheel(event):
+            canvas.yview_scroll(-int(event.delta / 120), "units")
+
+        def populate(_):
+            for child in listing.winfo_children():
+                child.destroy()
+            rows.clear()
+            profile = profiles[workplace.get()]
+            equipment = self.store.workplace_products(profile["id"])
+            variants = self.store.variants()
+            if profile["demo"]:
+                status.set("Fiktives Beispiel · keine verbindliche PSA-Vorgabe")
+            else:
+                status.set(f'{len(equipment)} Artikel aus dem Arbeitsplatzprofil')
+            if not equipment:
+                app.text(listing, "Diesem Arbeitsplatz sind noch keine Artikel zugeordnet.", bg="#ffffff").grid(
+                    row=0, columnspan=3, sticky="w", pady=8)
+                return
+            for index, item in enumerate(equipment, 1):
+                if index == 1:
+                    for column, title in enumerate(("Artikel", "Größe / Variante", "Menge")):
+                        app.text(listing, title, 9, "bold", "#ffffff").grid(row=0, column=column, sticky="w", padx=3)
+                roles = " · ".join(label for label, key in (("Ausgabe", "issue"), ("Tragepflicht", "wear")) if item[key])
+                sizes = {row["label"]: row["id"] for row in variants
+                         if row["product_id"] == item["id"] and not row["archived"]}
+                caption = item["name"] + "\n" + (roles if sizes else "Keine aktive Variante")
+                label = app.text(listing, caption, 10, bg="#ffffff", wraplength=213)
+                label.grid(row=index, column=0, sticky="ew", padx=3, pady=4)
+                size = ttk.Combobox(listing, state="readonly" if sizes else "disabled", values=list(sizes), width=15)
+                size.set(next(iter(sizes)) if len(sizes) == 1 else "")
+                size.grid(row=index, column=1, padx=(2, 7), pady=4, sticky="ew")
+                amount = ttk.Entry(listing, width=6)
+                amount.insert(0, "1")
+                amount.grid(row=index, column=2, padx=3, pady=4, sticky="ew")
+                rows[item["id"]] = (sizes, size, amount)
+                for control in (label, size, amount):
+                    control.bind("<MouseWheel>", wheel)
+            canvas.yview_moveto(0)
+
+        selector.bind("<<ComboboxSelected>>", populate)
+        canvas.bind("<MouseWheel>", wheel)
+        if len(profiles) == 1:
+            selector.current(0)
+            populate(None)
+        app.open_dialog(window, focus)
 
     def capture(self, parent):
         app = self.app
