@@ -213,6 +213,42 @@ class Store:
                                       WHERE placement.place_id=? AND NOT variant.archived
                                       ORDER BY product.name,variant.label""", (place_id,)))
 
+    def count_rows(self, place_id):
+        with self.connect() as db:
+            return self._count_rows(db, place_id)
+
+    def _count_rows(self, db, place_id):
+        return list(db.execute("""SELECT variant.id, product.name, variant.label, variant.code, placement.quantity,
+                                           COALESCE((SELECT MAX(movement.id) FROM movement
+                                                     JOIN movement_place ON movement_place.movement_id=movement.id
+                                                     WHERE movement.variant_id=variant.id
+                                                       AND (movement_place.route=place.code
+                                                         OR movement_place.route LIKE place.code || ' → %'
+                                                         OR movement_place.route LIKE '% → ' || place.code)), 0) AS revision
+                                    FROM placement JOIN place ON place.id=placement.place_id
+                                    JOIN variant ON variant.id=placement.variant_id
+                                    JOIN product ON product.id=variant.product_id
+                                    WHERE placement.place_id=? AND NOT variant.archived
+                                    ORDER BY product.name,variant.label""", (place_id,)))
+
+    def apply_count(self, place_id, baseline, counts):
+        if not counts:
+            raise ValueError("Bitte mindestens eine Variante zählen.")
+        booked = 0
+        with self.connect(write=True) as db:
+            current = {row["id"]: row for row in self._count_rows(db, place_id)}
+            for row_id in counts:
+                before, now = baseline[row_id], current.get(row_id)
+                if now is None or (now["quantity"], now["revision"]) != (before["quantity"], before["revision"]):
+                    raise ValueError(f'{before["name"]} · {before["label"]} wurde seit dem Laden geändert. '
+                                     'Bitte die Liste aktualisieren und die markierte Variante erneut zählen.')
+            for row_id, value in counts.items():
+                amount = integer(value, "Gezählte Menge")
+                if amount != current[row_id]["quantity"]:
+                    self._book(db, row_id, "Inventurkorrektur", amount, "Geführte Platzinventur", place_id)
+                    booked += 1
+        return booked
+
     def local_limits(self, row_id, place_id, threshold, target):
         if not threshold.strip() and not target.strip():
             threshold = target = None

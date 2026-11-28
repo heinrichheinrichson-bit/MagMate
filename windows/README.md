@@ -1,14 +1,22 @@
-# MagMate für Windows 1.2
+# MagMate für Windows 1.3
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.2.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.3.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.2.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.3.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.2 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.3 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
+
+## Geführte Inventur
+
+1. **Inventur** öffnen und einen Lagerplatz auswählen. Alternativ unter **Lagerplätze** den Platz markieren und **Inventur** wählen.
+2. Eine Zeile auswählen und die gezählte Menge eingeben. **Enter** wechselt zur nächsten Zeile. Ein leeres Feld gilt als ungezählt. **0** bedeutet, dass gezählt wurde und nichts vorhanden ist.
+3. **Abweichungen prüfen** öffnen. Erst **Inventur abschließen** bucht die Abweichungen gemeinsam. Ungezählte Artikel behalten ihren Bestand.
+
+Wurde seit dem Laden am selben Platz eine der gezählten Varianten bewegt, lässt sich der Durchgang zunächst nicht abschließen. Schließe die Vorschau und wähle **Liste laden / aktualisieren**. MagMate markiert die veränderte Zeile als **Neu zählen** und behält die anderen Eingaben. Bis zum Abschluss bleiben die Eingaben für den geöffneten App-Durchgang erhalten. Beim Schließen der App wird der Entwurf verworfen.
 
 ## Bestellungen und Wareneingänge
 

@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from labels import export_labels
+from inventory_count import InventoryCount
 from storage import Store
 
 RESOURCES = Path(__file__).resolve().parent
@@ -44,6 +45,7 @@ class MagMate(tk.Tk):
     def __init__(self, store):
         super().__init__()
         self.store = store
+        self.inventory_count = InventoryCount(self)
         self.title("MagMate · Magazinverwaltung")
         self.iconbitmap(default=str(RESOURCES / "magmate.ico"))
         self.geometry("1210x780")
@@ -74,19 +76,19 @@ class MagMate(tk.Tk):
         self.rail.pack_propagate(False)
         self.logo = tk.PhotoImage(file=RESOURCES / "logo.png").subsample(5, 5)
         identity = tk.Frame(self.rail, bg=DARK)
-        identity.pack(fill="x", padx=18, pady=(20, 17))
+        identity.pack(fill="x", padx=18, pady=(15, 11))
         tk.Label(identity, image=self.logo, bg=DARK).pack(side="left")
         self.text(identity, "MagMate", 18, "bold", DARK, WHITE).pack(side="left", padx=7)
         nav = tk.Frame(self.rail, bg=DARK)
         nav.pack(fill="both", expand=True, padx=11)
         self.nav = {}
-        for key in ("Übersicht", "Lager", "Lagerplätze", "Nachschub", "Bestellungen", "Buchungsverlauf"):
+        for key in ("Übersicht", "Lager", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf"):
             self.nav[key] = self.nav_button(nav, key)
-        self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(17, 3))
+        self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(12, 3))
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.2", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.3", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -115,7 +117,7 @@ class MagMate(tk.Tk):
 
     def nav_button(self, parent, key, compact=False):
         control = self.button(parent, key, lambda: self.show(key), DARK, "#d0e4e2")
-        control.configure(anchor="w", pady=3 if compact else 6)
+        control.configure(anchor="w", pady=3 if compact else 4)
         control.pack(fill="x", pady=1)
         return control
 
@@ -141,6 +143,8 @@ class MagMate(tk.Tk):
             self.locations_page()
         elif self.current == "Intern auffüllen":
             self.internal_page()
+        elif self.current == "Inventur":
+            self.inventory_count.render()
         elif self.current == "Bestellungen":
             self.orders_page()
         elif self.current == "Buchungsverlauf":
@@ -454,6 +458,7 @@ class MagMate(tk.Tk):
             self.text(header, display, 12, "bold", WHITE, wraplength=335).pack(side="left")
             self.button(header, "Bearbeiten", lambda: self.place_form(place)).pack(side="right")
             self.button(header, "Platzetikett", lambda: self.labels([], [place])).pack(side="right")
+            self.button(header, "Inventur", lambda: self.open_inventory_count(place["id"])).pack(side="right")
             records = self.store.contents(place["id"])
             if not records:
                 self.text(panel, "Dieser Platz ist leer.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=12, pady=7)
@@ -473,6 +478,19 @@ class MagMate(tk.Tk):
             table.tree.see(selected)
         table.tree.bind("<<TreeviewSelect>>", show_contents)
         show_contents()
+
+    def open_inventory_count(self, place_id):
+        count = self.inventory_count
+        if count.place_id != place_id and any(value.strip() for value in count.entries.values()):
+            if not messagebox.askyesno("Lagerplatz wechseln",
+                    "Gezählte Mengen des bisherigen Platzes verwerfen?", parent=self):
+                return
+        if count.place_id != place_id:
+            count.place_id = place_id
+            count.baseline = {row["id"]: row for row in self.store.count_rows(place_id)}
+            count.entries.clear()
+            count.changed.clear()
+        self.show("Inventur")
 
     def place_form(self, item=None):
         item = dict(item) if item else {}

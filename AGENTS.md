@@ -9,3 +9,7 @@ Preserve the application ID and signing identity for in-place updates. Keep sign
 ## Windows
 
 Keep Windows sources under `windows/`. Use tags `windows-v<version>` for desktop releases so Android tags remain independent. Attach the verified Windows executable and the matching user guide. Keep installed databases and generated build output out of Git.
+
+## Product scope
+
+Keep every new MagMate module straightforward and usable as a first version. Prefer one clear everyday workflow, explicit labels, few mandatory fields, and familiar controls. Verify the normal flow in the actual app. Defer advanced options and additional process steps until a real workplace need is known.
