@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from labels import export_labels
+from goods_receipt import open_delivery
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
 from pick_list import PickList
@@ -92,7 +93,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.7", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.8", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -611,7 +612,14 @@ class MagMate(tk.Tk):
             actions = tk.Frame(detail, bg=WHITE)
             if is_open(row):
                 actions.pack(side="right", padx=8, pady=6)
-                self.button(actions, "Wareneingang buchen", lambda: self.receive_form(row), GREEN, WHITE).pack(side="left", padx=4)
+                related = [item for item in rows.values() if is_open(item) and row["reference"]
+                           and item["supplier"].casefold() == row["supplier"].casefold()
+                           and item["reference"].casefold() == row["reference"].casefold()]
+                if len(related) > 1:
+                    self.button(actions, f"Lieferung buchen ({len(related)})",
+                                lambda: open_delivery(self, related), GREEN, WHITE).pack(side="left", padx=4)
+                else:
+                    self.button(actions, "Wareneingang buchen", lambda: self.receive_form(row), GREEN, WHITE).pack(side="left", padx=4)
                 self.button(actions, "Rest stornieren", lambda: self.cancel_order(row)).pack(side="left")
             caption = f'Position Nr. {row["id"]} · {stamp(row["ordered_at"])}'
             self.text(detail, caption, 10, "bold", WHITE).pack(anchor="w", padx=10, pady=(6, 1))

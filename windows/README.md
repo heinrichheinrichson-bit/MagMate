@@ -1,22 +1,22 @@
-# MagMate für Windows 1.7
+# MagMate für Windows 1.8
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.7.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.8.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.7.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.8.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.7 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.8 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
 ## Besorgungsliste
 
-1. **Besorgungsliste → Erfassen** öffnen. Kürzel oder Name, Kategorie, Modell und Größe wählen. Die Menge startet bei 1, die Notiz ist optional. **Hinzufügen** speichert den Wunsch ohne Lagerplatz. Das Kürzel bleibt für weitere Wünsche derselben Person stehen.
+1. **Besorgungsliste → Erfassen** öffnen. Kürzel oder Name, Kategorie, Modell und Größe wählen. Die Menge startet bei 1, die Notiz ist optional. **Hinzufügen** speichert den Wunsch ohne Lagerplatz. Das Kürzel bleibt für weitere Wünsche derselben Person stehen. Über **Artikel suchen** kannst du direkt nach Begriffen wie `Schuh 44` oder einem Artikelcode suchen. Wähle einen Treffer über die Auswahlliste. Bei genau einem Treffer reicht Enter.
 2. Eine Anfrage auswählen. Unter der Liste zeigt MagMate die aktuellen Bestände je Halle und Lagerplatz. Wenn du die Ware direkt übergibst, klicke **Sofort ausgeben** und bestätige Platz und Menge. Die Ausgabe wird dann direkt gebucht.
 3. Unter **Holgang planen** fasst MagMate den noch ungeplanten Bedarf je Variante zusammen. MagMate zeigt je Fach die frei planbare Menge und trägt einen passenden Vorschlag ein. Klicke beim gewünschten Fach direkt **Auf die Holliste**. Wenn du nur einen Teil dort holen willst, ändere die Zahl vorher in derselben Zeile.
 4. **Holansicht** zeigt die gewählten Stopps nach Halle und Fach. Die **Holliste als PDF** enthält keine Namen oder Notizen. **Geholte Menge buchen** ändert den Bestand erst beim Holen und legt die Menge für die zuerst erfassten Anfragen bereit. Eine nicht geholte Teilmenge bleibt offen.
-5. Zurück unter **Erfassen** bei der Übergabe **Ausgabe bestätigen** klicken. Der Bestand wurde beim Holen schon gebucht. Bereitgelegte Mengen kannst du auch an ihre ursprünglichen Plätze zurückbuchen.
+5. Zurück unter **Erfassen** bei der Übergabe **Ausgabe bestätigen** klicken. Der Bestand wurde beim Holen schon gebucht. Mehrere bereite Zeilen kannst du mit den Kästchen oder der Leertaste markieren und gemeinsam ausgeben. Dabei wird je Zeile die gesamte bereite Menge bestätigt. Für eine Teilausgabe ohne Häkchen die einzelne Zeile öffnen. Bereitgelegte Mengen kannst du auch an ihre ursprünglichen Plätze zurückbuchen.
 
 Unter **Holansicht → Planung aufheben** kannst du einen Stopp wieder aus der Planung nehmen. Die dazugehörigen Wünsche bleiben offen. Beim Update von 1.5 werden bisherige offene Holplätze als bestehende Planung übernommen. Erfasste, bereitgelegte und ausgegebene Mengen bleiben erhalten.
 
@@ -47,7 +47,8 @@ Wurde seit dem Laden am selben Platz eine der gezählten Varianten bewegt, läss
 1. Unter **Nachschub** zeigt MagMate den Gesamtbestand, die Menge **Unterwegs** und den zusätzlichen Vorschlag unter **Bestellen**. Sinkt der Gesamtbestand einschließlich offener Mengen auf oder unter den Meldebestand, schlägt MagMate die Differenz zum Auffüllziel vor.
 2. Sobald eine Bestellung aufgegeben wurde, die Variante markieren und **Bestellposition erfassen** wählen. Lieferant, Menge und optional eine Bestellreferenz eingeben. Jede Position gehört zu einer Artikelvariante. Mehrere Positionen derselben Bestellung können dieselbe Referenz verwenden.
 3. Unter **Bestellungen** die Position auswählen und **Wareneingang buchen** öffnen. Zielplatz im Hauptlager und tatsächlich gelieferte Menge eingeben. Eine Teillieferung erhöht den Bestand nur um die erhaltene Menge. Der Rest bleibt unterwegs.
-4. Falls eine Restmenge ausfällt, **Rest stornieren** wählen. Bereits gebuchte Lieferungen bleiben im Lager. In **Alle Positionen** sind auch gelieferte und stornierte Positionen sichtbar.
+4. Haben mehrere offene Positionen denselben Lieferanten und dieselbe Bestellreferenz, erscheint **Lieferung buchen**. Trage die tatsächlich gelieferten Mengen und bei Bedarf unterschiedliche Zielplätze ein. Leere Felder bleiben offen.
+5. Falls eine Restmenge ausfällt, **Rest stornieren** wählen. Bereits gebuchte Lieferungen bleiben im Lager. In **Alle Positionen** sind auch gelieferte und stornierte Positionen sichtbar.
 
 Beispiel frische Demo: Der Sicherheitsschuh in Größe 44 startet mit 2 Paar. Bei Meldebestand 4 und Auffüllziel 12 schlägt MagMate 10 Paar vor. Werden 10 bestellt und 2 geliefert, zeigt die App 4 auf Lager und 8 unterwegs. Fallen die 8 aus und werden storniert, erscheinen sie wieder als Vorschlag.
 

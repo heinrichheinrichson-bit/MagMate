@@ -157,6 +157,41 @@ class PickList:
         for box in (focus, qty_box, note_box):
             box.configure(width=20)
 
+        catalog = {f'{row["name"]} · {row["label"]} ({row["code"]})': row for row in variants}
+        lookup = tk.StringVar()
+        app.text(form, "Artikel suchen", 10, "bold").grid(row=14, columnspan=2, sticky="w")
+        search = ttk.Combobox(form, textvariable=lookup, values=tuple(catalog), width=20)
+        search.grid(row=15, columnspan=2, sticky="ew", pady=(0, 4))
+
+        def matches():
+            tokens = lookup.get().casefold().split()
+            return [label for label, row in catalog.items()
+                    if all(token in f'{label} {row["category"]}'.casefold() for token in tokens)]
+
+        def choose_search(_=None):
+            label = lookup.get()
+            options = matches()
+            item = catalog.get(label) or (catalog[options[0]] if len(options) == 1 else None)
+            if item is None:
+                error.set("Wähle einen Suchtreffer aus der Liste.")
+                return "break"
+            cat.set(item["category"])
+            model.set(item["name"])
+            size.set(item["label"])
+            models()
+            error.set("")
+            qty_box.focus_set()
+            qty_box.selection_range(0, "end")
+            return "break"
+
+        def filter_search(event):
+            if event.keysym not in ("Up", "Down", "Return", "Tab", "Escape"):
+                search.configure(values=matches())
+
+        search.bind("<KeyRelease>", filter_search)
+        search.bind("<Return>", choose_search)
+        search.bind("<<ComboboxSelected>>", choose_search)
+
         def sizes(_=None):
             options = [row["label"] for row in variants if row["category"] == cat.get() and row["name"] == model.get()]
             size_box.configure(values=options)
@@ -191,8 +226,8 @@ class PickList:
 
         error = tk.StringVar()
         tk.Label(form,textvariable=error,bg=form.cget("bg"),fg="#a13036",wraplength=185,
-                 justify="left").grid(row=14,columnspan=2,sticky="w")
-        app.button(form, "Hinzufügen", add, "#135f50", "#ffffff").grid(row=15,columnspan=2,sticky="ew",pady=(3,0))
+                 justify="left").grid(row=16,columnspan=2,sticky="w")
+        app.button(form, "Hinzufügen", add, "#135f50", "#ffffff").grid(row=17,columnspan=2,sticky="ew",pady=(3,0))
         cat_box.bind("<<ComboboxSelected>>", models)
         model_box.bind("<<ComboboxSelected>>", sizes)
         for control in (qty_box,note_box):
@@ -210,12 +245,13 @@ class PickList:
         requests = {str(row["id"]):row for row in sorted(rows, key=lambda item: (item["recipient"].casefold(), item["id"]))
                     if self.completed.get() or row["pending"] or row["ready"]}
         table = app.make_table(parent, [
-            ("name","Für wen?",76), ("item","Artikel / Größe",110), ("pending","Offen",46),
+            ("check","✓",28), ("name","Für wen?",69), ("item","Artikel / Größe",110), ("pending","Offen",46),
             ("ready","Bereit",48), ("issued","Ausg.",48)
-        ], [(key, (row["recipient"], f'{row["name"]} · {row["label"]}', row["pending"], row["ready"], row["issued"]), "")
+        ], [(key, ("☐" if row["ready"] else "", row["recipient"], f'{row["name"]} · {row["label"]}', row["pending"], row["ready"], row["issued"]), "")
             for key, row in requests.items()])
         table.pack(fill="both", expand=True)
 
+        checked = set()
         panel = app.card(parent)
         panel.pack(fill="x", pady=(8, 0))
         actions = tk.Frame(panel, bg="#ffffff")
@@ -230,7 +266,20 @@ class PickList:
             if selected:
                 callback(requests[selected[0]])
 
-        issue = app.button(actions, "Ausgabe bestätigen", lambda: active(self.issue), "#135f50", "#ffffff")
+        def confirm():
+            if not checked:
+                active(self.issue)
+                return
+            try:
+                self.store.issue_requests({requests[key]["id"]: requests[key]["ready"] for key in sorted(checked)})
+            except (ValueError, sqlite3.Error) as error:
+                messagebox.showerror("Ausgabe", str(error), parent=app)
+                app.render()
+                return
+            app.render()
+            app.notice.set(f"{len(checked)} Positionen ausgegeben.")
+
+        issue = app.button(actions, "Ausgabe bestätigen", confirm, "#135f50", "#ffffff")
         issue.grid(row=0,column=1,sticky="ew",padx=(3,0))
         cancel = app.button(actions, "Offen streichen", lambda: active(self.cancel))
         cancel.grid(row=1,column=0,sticky="ew",pady=(4,0))
@@ -244,7 +293,8 @@ class PickList:
             selected = table.tree.selection()
             row = requests.get(selected[0]) if selected else None
             self.selected_request = row["id"] if row else None
-            issue.configure(state="normal" if row and row["ready"] else "disabled")
+            issue.configure(text=f"{len(checked)} Positionen ausgeben" if checked else "Ausgabe bestätigen",
+                            state="normal" if checked or (row and row["ready"]) else "disabled")
             cancel.configure(state="normal" if row and row["pending"] else "disabled")
             restore.configure(state="normal" if row and row["ready"] else "disabled")
             direct.configure(state="normal" if row and row["pending"] else "disabled")
@@ -258,6 +308,30 @@ class PickList:
                 caption.configure(text="Keine Anfragen in dieser Ansicht.")
                 note.configure(text="")
 
+        def toggle(key):
+            if key not in requests or not requests[key]["ready"]:
+                return
+            if key in checked:
+                checked.remove(key)
+            else:
+                checked.add(key)
+            table.tree.set(key, "check", "☑" if key in checked else "☐")
+            table.tree.selection_set(key)
+            update()
+
+        def check_click(event):
+            if table.tree.identify_column(event.x) == "#1":
+                toggle(table.tree.identify_row(event.y))
+                return "break"
+
+        def check_keyboard(_):
+            selection = table.tree.selection()
+            if selection:
+                toggle(selection[0])
+            return "break"
+
+        table.tree.bind("<Button-1>", check_click)
+        table.tree.bind("<space>", check_keyboard)
         keys = table.tree.get_children()
         if keys:
             selected = str(self.selected_request)

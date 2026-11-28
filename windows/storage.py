@@ -388,22 +388,37 @@ class Store:
     def _finish_ready(self, request_id, amount, returning):
         count = integer(amount, "Menge", 1)
         with self.connect(write=True) as db:
-            row = db.execute("SELECT variant_id,ready FROM supply_request WHERE id=?", (request_id,)).fetchone()
-            if not row or count>row["ready"]:
-                raise ValueError("Die Menge übersteigt die bereitgelegte Menge.")
-            portions = db.execute("SELECT place_id,quantity FROM supply_ready WHERE request_id=? ORDER BY place_id",
-                                  (request_id,)).fetchall()
-            remaining = count
-            for item in portions:
-                used = min(remaining,item["quantity"])
-                if returning:
-                    self._book(db,row["variant_id"],"Zugang",used,"Besorgungsliste · zurückgelegt",item["place_id"])
-                self._consume_allocation(db,"supply_ready",request_id,item["place_id"],used,item["quantity"])
-                remaining -= used
-                if not remaining:
-                    break
-            field = "cancelled" if returning else "issued"
-            db.execute(f"UPDATE supply_request SET ready=ready-?,{field}={field}+? WHERE id=?", (count,count,request_id))
+            self._finish_ready_in(db, request_id, count, returning)
+
+    def issue_requests(self, quantities):
+        if not quantities:
+            raise ValueError("Bitte bereite Positionen auswählen.")
+        with self.connect(write=True) as db:
+            for request_id, expected in quantities.items():
+                expected = integer(expected, "Bereitgelegte Menge", 1)
+                row = db.execute("SELECT ready FROM supply_request WHERE id=?", (request_id,)).fetchone()
+                if row is None or row["ready"] != expected:
+                    raise ValueError("Eine bereite Menge hat sich geändert. Bitte Auswahl neu laden.")
+                self._finish_ready_in(db, request_id, expected, False)
+
+    def _finish_ready_in(self, db, request_id, count, returning):
+        row = db.execute("SELECT variant_id,ready FROM supply_request WHERE id=?", (request_id,)).fetchone()
+        if not row or count>row["ready"]:
+            raise ValueError("Die Menge übersteigt die bereitgelegte Menge.")
+        portions = db.execute("SELECT place_id,quantity FROM supply_ready WHERE request_id=? ORDER BY place_id",
+                              (request_id,)).fetchall()
+        remaining = count
+        for item in portions:
+            used = min(remaining,item["quantity"])
+            if returning:
+                self._book(db,row["variant_id"],"Zugang",used,"Besorgungsliste · zurückgelegt",item["place_id"])
+            self._consume_allocation(db,"supply_ready",request_id,item["place_id"],used,item["quantity"])
+            remaining -= used
+            if not remaining:
+                break
+        field = "cancelled" if returning else "issued"
+        db.execute(f"UPDATE supply_request SET ready=ready-?,{field}={field}+? WHERE id=?", (count,count,request_id))
+
 
     def cancel_request(self, request_id):
         with self.connect(write=True) as db:
@@ -733,20 +748,32 @@ class Store:
     def receive(self, purchase_id, place_id, amount):
         count = integer(amount, "Gelieferte Menge", 1)
         with self.connect(write=True) as db:
-            order = db.execute("SELECT * FROM purchase WHERE id=?", (purchase_id,)).fetchone()
-            if order is None or order["cancelled"] or order["received"] == order["quantity"]:
-                raise ValueError("Diese Position ist nicht mehr offen.")
-            if count > order["quantity"] - order["received"]:
-                raise ValueError("Die gelieferte Menge übersteigt die offene Bestellmenge.")
-            place = db.execute("SELECT role FROM place WHERE id=?", (place_id,)).fetchone()
-            if place is None or place["role"] != "Hauptlager":
-                raise ValueError("Wähle einen Platz im Hauptlager.")
-            note = f'Bestellposition Nr. {purchase_id} · {order["supplier"]}'
-            if order["reference"]:
-                note += f' · {order["reference"]}'
-            total = self._book(db, order["variant_id"], "Wareneingang", count, note, place_id)
-            db.execute("UPDATE purchase SET received=received+? WHERE id=?", (count, purchase_id))
-            return total
+            return self._receive_in(db, purchase_id, place_id, count)
+
+    def receive_many(self, delivery):
+        if not delivery:
+            raise ValueError("Bitte mindestens eine gelieferte Menge eingeben.")
+        with self.connect(write=True) as db:
+            for purchase_id, (place_id, amount) in delivery.items():
+                count = integer(amount, "Gelieferte Menge", 1)
+                self._receive_in(db, purchase_id, place_id, count)
+
+    def _receive_in(self, db, purchase_id, place_id, count):
+        order = db.execute("SELECT * FROM purchase WHERE id=?", (purchase_id,)).fetchone()
+        if order is None or order["cancelled"] or order["received"] == order["quantity"]:
+            raise ValueError("Diese Position ist nicht mehr offen.")
+        if count > order["quantity"] - order["received"]:
+            raise ValueError("Die gelieferte Menge übersteigt die offene Bestellmenge.")
+        place = db.execute("SELECT role FROM place WHERE id=?", (place_id,)).fetchone()
+        if place is None or place["role"] != "Hauptlager":
+            raise ValueError("Wähle einen Platz im Hauptlager.")
+        note = f'Bestellposition Nr. {purchase_id} · {order["supplier"]}'
+        if order["reference"]:
+            note += f' · {order["reference"]}'
+        total = self._book(db, order["variant_id"], "Wareneingang", count, note, place_id)
+        db.execute("UPDATE purchase SET received=received+? WHERE id=?", (count, purchase_id))
+        return total
+
 
     def cancel_order(self, purchase_id):
         with self.connect(write=True) as db:
