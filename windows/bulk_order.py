@@ -16,9 +16,10 @@ def open_bulk_order(app, rows):
                     positions[variant_id] = integer(amount.get(), "Bestellmenge", 1)
                 except ValueError as error:
                     raise ValueError(f"{caption}: {error}") from None
-        orders = app.store.order_many(supplier.get(), reference.get(), positions)
+        orders = app.store.order_many(supplier.get(), reference.get(), positions, ordered.get())
         app.selected_order = orders[0]
         app.order_filter = False
+        app.order_search.set("")
         app.show("Bestellungen")
         app.notice.set(f"Bestellung mit {len(orders)} Positionen erfasst.")
 
@@ -28,8 +29,9 @@ def open_bulk_order(app, rows):
         "Bestellung erfassen", save)
     supplier, focus = app.field(form, "Lieferant", row=0)
     reference, _ = app.field(form, "Bestellreferenz (optional)", row=1)
+    ordered, _ = app.order_date_field(form, 2)
     wrapper = ttk.Frame(form)
-    wrapper.grid(row=4, columnspan=2, sticky="ew", pady=(8, 0))
+    wrapper.grid(row=6, columnspan=2, sticky="ew", pady=(8, 0))
     canvas = tk.Canvas(wrapper, bg="#ffffff", width=445, height=min(252, 36 + len(rows) * 33),
                        highlightthickness=0)
     scroll = ttk.Scrollbar(wrapper, orient="vertical", command=canvas.yview)

@@ -71,6 +71,10 @@ class MagMate(tk.Tk):
         self.selected_place = None
         self.selected_order = None
         self.order_filter = False
+        self.order_sort = ("date", True)
+        self.order_search = tk.StringVar()
+        self.reorder_sort = ("action", True)
+        self.reorder_filter = tk.StringVar(value="Alle offenen")
         self.style = ttk.Style(self)
         self.style.theme_use("clam")
         self.style.configure("TCombobox", padding=5, font=("Segoe UI", 10))
@@ -99,7 +103,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.13", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.14", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -305,7 +309,7 @@ class MagMate(tk.Tk):
     def inventory(self):
         is_reorder = self.current == "Nachschub"
         if is_reorder:
-            self.heading("Lieferantennachschub", "Gesamtbestand und offene Bestellungen bilden die Vorschläge.",
+            self.heading("Nachschub", "Bestellvorschläge berücksichtigen Bestand und bereits bestellte Mengen.",
                          [("Intern auffüllen", lambda: self.show("Intern auffüllen"), False),
                           ("Sammelbestellung", self.bulk_order, True)])
         else:
@@ -322,6 +326,11 @@ class MagMate(tk.Tk):
         if self.stock_category.get() not in options:
             self.stock_category.set(options[0])
         self.categories.pack(side="left", padx=8)
+        if is_reorder:
+            scope = ttk.Combobox(bar, state="readonly", textvariable=self.reorder_filter, width=16,
+                                 values=("Alle offenen", "Bestellbedarf", "Ware unterwegs"))
+            scope.pack(side="left")
+            scope.bind("<<ComboboxSelected>>", lambda _: self.update_stock_table())
         if not is_reorder:
             ttk.Checkbutton(bar, text="Archiv anzeigen", variable=self.stock_archive, command=self.update_stock_table).pack(side="left")
         if not is_reorder and self.stock_model is not None:
@@ -339,11 +348,15 @@ class MagMate(tk.Tk):
         shell.grid(row=0, column=0, sticky="nsew")
         if is_reorder:
             columns = [("article","Artikel / Variante",128), ("qty","Gesamt",66),
-                       ("ordered","Unterwegs",83), ("action","Bestellen",82)]
+                       ("ordered","Unterwegs",90), ("action","Vorschlag",88)]
         else:
             columns = [("article","Artikel / Variante",150), ("category","Kategorie",90),
                        ("location","Lagerort",192), ("local","Vor Ort",62), ("total","Gesamt",60), ("status","Status",86)]
         table = self.make_table(shell, columns, (), on_open=self.show_stock if is_reorder else None)
+        if is_reorder:
+            self.reorder_columns = columns
+            for key, _, _ in columns:
+                table.tree.heading(key, command=lambda field=key: self.sort_reorder(field))
         if not is_reorder:
             table.tree.pack_forget()
             vertical = next(widget for widget in table.winfo_children() if isinstance(widget, ttk.Scrollbar))
@@ -396,6 +409,11 @@ class MagMate(tk.Tk):
         self.stock_details = not self.stock_details
         self.render()
 
+    def sort_reorder(self, field):
+        key, descending = self.reorder_sort
+        self.reorder_sort = (field, not descending if key == field else field != "article")
+        self.update_stock_table()
+
     def sort_stock(self, field):
         key, descending = self.stock_sort
         self.stock_sort = (field, not descending if key == field else False)
@@ -406,12 +424,16 @@ class MagMate(tk.Tk):
         category = self.stock_category.get()
         reorder = self.current == "Nachschub"
         locations = self.store.stock_locations() if not reorder else {}
+        scope = self.reorder_filter.get()
         records = []
         listed_variants = set()
         self.stock_rows = {}
         for row in self.store.variants():
             proposal = supplier_need(row)
             if reorder and (row["archived"] or not (proposal or row["on_order"])):
+                continue
+            if reorder and (scope == "Bestellbedarf" and not proposal or
+                            scope == "Ware unterwegs" and not row["on_order"]):
                 continue
             if not reorder and self.stock_model is not None and row["product_id"] != self.stock_model:
                 continue
@@ -461,6 +483,14 @@ class MagMate(tk.Tk):
                 if key in ("article", "category", "location", "status"):
                     width = max((face.measure(record[1][index]) + 16 for record in records), default=minimum)
                     self.stock_tree.column(key, minwidth=max(minimum, width))
+        if reorder:
+            field, descending = self.reorder_sort
+            column = [key for key, _, _ in self.reorder_columns].index(field)
+            records.sort(key=lambda record: record[1][column].casefold() if column == 0 else record[1][column],
+                         reverse=descending)
+            for key, title, _ in self.reorder_columns:
+                arrow = (" ▼" if descending else " ▲") if key == field else ""
+                self.stock_tree.heading(key, text=title + arrow)
         self.fill_table(self.stock_tree, records)
         ids = self.stock_tree.get_children()
         candidate = next((key for key in ids if self.stock_rows[key] == (self.selected_id, self.stock_selected_place)),
@@ -471,7 +501,12 @@ class MagMate(tk.Tk):
             self.stock_tree.see(selected)
         if records:
             variants = len({variant_id for variant_id, _ in self.stock_rows.values()})
-            self.stock_count.set(f"{variants} Varianten" if reorder else f"{variants} Varianten · {len(records)} Zeilen")
+            if reorder:
+                needed = sum(record[1][3] > 0 for record in records)
+                pending = sum(record[1][2] > 0 for record in records)
+                self.stock_count.set(f"{needed} mit Bestellbedarf · {pending} mit Ware unterwegs")
+            else:
+                self.stock_count.set(f"{variants} Varianten · {len(records)} Zeilen")
         else:
             self.stock_count.set("Keine passenden Varianten.")
         self.stock_selection()
@@ -527,6 +562,10 @@ class MagMate(tk.Tk):
         if not row["archived"]:
             if self.current == "Nachschub" or proposed:
                 action("Bestellposition erfassen", lambda: self.order_form(row), self.current == "Nachschub")
+            if self.current == "Nachschub":
+                if row["on_order"]:
+                    action("Bestellungen öffnen", lambda: self.show("Bestellungen"))
+                return
             pair = tk.Frame(self.detail, bg=WHITE)
             pair.pack(fill="x", padx=12, pady=(0, 3))
             for i, kind in enumerate(("Entnahme", "Zugang")):
@@ -702,7 +741,7 @@ class MagMate(tk.Tk):
 
 
     def orders_page(self):
-        self.heading("Bestellungen", "Bestellpositionen erfassen und Lieferungen ins Hauptlager buchen.",
+        self.heading("Bestellungen", "Spaltenüberschrift anklicken, um die Liste zu sortieren.",
                      [("Neue Position", self.order_form, True)])
         filters = tk.Frame(self.content, bg=BG)
         filters.pack(fill="x", pady=(0, 9))
@@ -710,11 +749,16 @@ class MagMate(tk.Tk):
         status = ttk.Combobox(filters, state="readonly", values=("Offen", "Alle Positionen"), width=17)
         status.current(0)
         status.pack(side="left")
+        self.text(filters, "Suchen").pack(side="left", padx=(15, 6))
+        search = ttk.Entry(filters, textvariable=self.order_search)
+        search.pack(side="left", fill="x", expand=True)
         rows = {str(row["id"]): row for row in self.store.purchases()}
-        table = self.make_table(self.content, [
-            ("item","Artikel / Variante",180), ("supplier","Lieferant",135),
-            ("reference","Referenz",90), ("open","Offen",60), ("state","Status",108)
-        ], ())
+        columns = [
+            ("date", "Bestellt am", 108), ("item", "Artikel / Variante", 160),
+            ("supplier", "Lieferant", 100), ("reference", "Referenz", 105),
+            ("qty", "Bestellt", 70), ("open", "Offen", 65), ("state", "Status", 130),
+        ]
+        table = self.make_table(self.content, columns, ())
         table.pack(fill="both", expand=True)
         detail = self.card(self.content)
         detail.pack(fill="x", pady=(8, 0))
@@ -743,7 +787,8 @@ class MagMate(tk.Tk):
                 else:
                     self.button(actions, "Wareneingang buchen", lambda: self.receive_form(row), GREEN, WHITE).pack(side="left", padx=4)
                 self.button(actions, "Rest stornieren", lambda: self.cancel_order(row)).pack(side="left")
-            caption = f'Position Nr. {row["id"]} · {stamp(row["ordered_at"])}'
+            ordered = datetime.fromisoformat(row["ordered_at"]).astimezone()
+            caption = f'Position Nr. {row["id"]} · Bestellt am {ordered:%d.%m.%Y}'
             self.text(detail, caption, 10, "bold", WHITE).pack(anchor="w", padx=10, pady=(6, 1))
             remainder = f'{row["quantity"]-row["received"]} storniert' if row["cancelled"] else f'{row["quantity"]-row["received"]} offen'
             self.text(detail, f'{row["quantity"]} bestellt · {row["received"]} geliefert · {remainder}',
@@ -751,13 +796,30 @@ class MagMate(tk.Tk):
 
         def refill(_=None):
             records = []
+            query = self.order_search.get().strip().casefold()
+            field, descending = self.order_sort
+            column = [key for key, _, _ in columns].index(field)
             for key, row in rows.items():
                 if status.get() == "Offen" and not is_open(row):
                     continue
                 state = ("Rest storniert" if row["received"] else "Storniert") if row["cancelled"] else (
                     "Geliefert" if not is_open(row) else "Teillieferung" if row["received"] else "Offen")
-                records.append((key, (f'{row["name"]} · {row["label"]}', row["supplier"], row["reference"] or "–",
-                    row["quantity"]-row["received"] if is_open(row) else 0, state), ""))
+                article = f'{row["name"]} · {row["label"]}'
+                terms = f'{article} {row["code"]} {row["supplier"]} {row["reference"]} {state}'
+                if query not in terms.casefold():
+                    continue
+                ordered = datetime.fromisoformat(row["ordered_at"]).astimezone()
+                records.append((key, (ordered.strftime("%d.%m.%Y"), article, row["supplier"], row["reference"] or "–",
+                    row["quantity"], row["quantity"]-row["received"] if is_open(row) else 0, state), ""))
+            def sort_key(record):
+                if field == "date":
+                    return datetime.fromisoformat(rows[record[0]]["ordered_at"]).timestamp()
+                value = record[1][column]
+                return value.casefold() if isinstance(value, str) else value
+            records.sort(key=sort_key, reverse=descending)
+            for key, title, _ in columns:
+                arrow = (" ▼" if descending else " ▲") if key == field else ""
+                table.tree.heading(key, text=title + arrow)
             self.fill_table(table.tree, records)
             keys = table.tree.get_children()
             if keys:
@@ -769,6 +831,14 @@ class MagMate(tk.Tk):
             self.order_filter = status.current() == 1
             refill(event)
 
+        def sort_orders(field):
+            key, descending = self.order_sort
+            self.order_sort = (field, not descending if key == field else field == "date")
+            refill()
+
+        for key, _, _ in columns:
+            table.tree.heading(key, command=lambda field=key: sort_orders(field))
+        search.bind("<KeyRelease>", refill)
         status.bind("<<ComboboxSelected>>", filter_orders)
         table.tree.bind("<<TreeviewSelect>>", show_order)
         refill()
@@ -785,6 +855,9 @@ class MagMate(tk.Tk):
             messagebox.showinfo("Sammelbestellung", "In der aktuellen Ansicht gibt es keine Bestellvorschläge.",
                                 parent=self)
 
+    def order_date_field(self, form, row):
+        return self.field(form, "Bestellt am (TT.MM.JJJJ)", date.today().strftime("%d.%m.%Y"), row=row)
+
     def order_form(self, item=None):
         variants = {f'{row["name"]} · {row["label"]} ({row["code"]})': row["id"]
                     for row in self.store.variants() if not row["archived"]}
@@ -793,8 +866,9 @@ class MagMate(tk.Tk):
         def save():
             if variant.get() not in variants:
                 raise ValueError("Bitte eine Variante auswählen.")
-            self.selected_order = self.store.order(variants[variant.get()], supplier.get(), reference.get(), amount.get())
+            self.selected_order = self.store.order(variants[variant.get()], supplier.get(), reference.get(), amount.get(), ordered.get())
             self.order_filter = False
+            self.order_search.set("")
             self.show("Bestellungen")
             self.notice.set("Bestellposition erfasst.")
 
@@ -806,6 +880,7 @@ class MagMate(tk.Tk):
         reference, _ = self.field(form, "Bestellreferenz (optional)", row=2)
         suggested = supplier_need(item) if item is not None else 0
         amount, _ = self.field(form, "Bestellmenge", str(suggested) if suggested else "", row=3)
+        ordered, _ = self.order_date_field(form, 4)
         self.open_dialog(window, focus if chosen else selector)
 
     def receive_form(self, row):

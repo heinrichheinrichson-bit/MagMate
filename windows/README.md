@@ -1,12 +1,12 @@
-# MagMate für Windows 1.13
+# MagMate für Windows 1.14
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.13.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.14.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.13.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.14.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.13 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.14 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -85,6 +85,14 @@ Wurde seit dem Laden am selben Platz eine der gezählten Varianten bewegt, läss
 5. Falls eine Restmenge ausfällt, **Rest stornieren** wählen. Bereits gebuchte Lieferungen bleiben im Lager. In **Alle Positionen** sind auch gelieferte und stornierte Positionen sichtbar.
 
 Beispiel frische Demo: Der Sicherheitsschuh in Größe 44 startet mit 2 Paar. Bei Meldebestand 4 und Auffüllziel 12 schlägt MagMate 10 Paar vor. Werden 10 bestellt und 2 geliefert, zeigt die App 4 auf Lager und 8 unterwegs. Fallen die 8 aus und werden storniert, erscheinen sie wieder als Vorschlag.
+
+## Bestellungen im Überblick
+
+Die Liste zeigt Bestelldatum, Artikel, Lieferant, Referenz, bestellte und noch offene Menge sowie den Status. Standardmäßig stehen die neuesten offenen Positionen oben. Per Klick auf eine Spaltenüberschrift sortierst du, ein weiterer Klick kehrt die Reihenfolge um. Mit **Alle Positionen** findest du auch gelieferte und stornierte Positionen. Die Suche findet Artikel, Artikelcodes, Lieferanten, Referenzen und Status.
+
+Beim Erfassen einer Einzel- oder Sammelbestellung ist heute vorausgefüllt. Wenn du eine frühere Bestellung nachträgst, kannst du das tatsächliche Bestelldatum eintragen.
+
+Im **Nachschub** kannst du nach Bestellbedarf oder Ware unterwegs filtern und die Spalten sortieren. **Vorschlag** ist die zusätzlich empfohlene Bestellmenge. **Unterwegs** ist die noch offene Menge aus bereits erfassten Bestellungen.
 
 ## Sammelbestellung im Nachschub
 

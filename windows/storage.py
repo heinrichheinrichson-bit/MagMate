@@ -841,10 +841,10 @@ class Store:
                                       JOIN product ON product.id=variant.product_id
                                       ORDER BY purchase.id DESC"""))
 
-    def order(self, row_id, supplier, reference, amount):
-        return self.order_many(supplier, reference, {row_id: amount})[0]
+    def order(self, row_id, supplier, reference, amount, ordered_day=None):
+        return self.order_many(supplier, reference, {row_id: amount}, ordered_day)[0]
 
-    def order_many(self, supplier, reference, positions):
+    def order_many(self, supplier, reference, positions, ordered_day=None):
         supplier = required(supplier, "Lieferant")
         reference = " ".join(reference.split())
         if len(reference) > 100:
@@ -853,7 +853,17 @@ class Store:
             raise ValueError("Bitte mindestens eine Position auswählen.")
         if not reference and len(positions) > 1:
             reference = f"SAM-{uuid4().hex[:10].upper()}"
-        timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        moment = datetime.now()
+        if ordered_day is not None:
+            try:
+                ordered = datetime.strptime(ordered_day.strip(), "%d.%m.%Y")
+                if ordered.date() > moment.date():
+                    raise ValueError
+            except (ValueError, OverflowError):
+                raise ValueError("Bitte ein gültiges Bestelldatum bis einschließlich heute eingeben.") from None
+            if ordered.date() != moment.date():
+                moment = ordered
+        timestamp = moment.astimezone().isoformat(timespec="seconds")
         result = []
         with self.connect(write=True) as db:
             for row_id, amount in positions.items():
