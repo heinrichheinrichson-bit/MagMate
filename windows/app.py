@@ -9,6 +9,7 @@ from tkinter import ttk, filedialog, messagebox
 
 from labels import export_labels
 from inventory_count import InventoryCount
+from workplace_profiles import WorkplaceProfiles
 from storage import Store
 
 RESOURCES = Path(__file__).resolve().parent
@@ -21,7 +22,6 @@ MODULES = {
     "Kontakte": "Lieferanten und Ansprechpersonen griffbereit halten.",
     "Rundgänge": "Regelmäßige Kontrollen mit Checklisten dokumentieren.",
     "Arbeitsplanung": "Aufgaben terminieren und Wiederholungen organisieren.",
-    "Arbeitsplatzprofile": "Ausgabe und Tragepflicht pro Arbeitsplatz hinterlegen.",
     "Wäscherei": "Abgabe und Rücklauf von Arbeitskleidung verfolgen.",
     "Abfallmanagement": "Sammelstellen und Abholungen organisieren.",
     "Statistik": "Verbrauch und Bestandsbewegungen auswerten.",
@@ -46,6 +46,7 @@ class MagMate(tk.Tk):
         super().__init__()
         self.store = store
         self.inventory_count = InventoryCount(self)
+        self.workplace_profiles = WorkplaceProfiles(self)
         self.title("MagMate · Magazinverwaltung")
         self.iconbitmap(default=str(RESOURCES / "magmate.ico"))
         self.geometry("1210x780")
@@ -56,6 +57,7 @@ class MagMate(tk.Tk):
         self.stock_search = tk.StringVar()
         self.stock_category = tk.StringVar(value="Alle Kategorien")
         self.stock_archive = tk.BooleanVar()
+        self.stock_model = None
         self.selected_id = None
         self.selected_place = None
         self.selected_order = None
@@ -82,13 +84,13 @@ class MagMate(tk.Tk):
         nav = tk.Frame(self.rail, bg=DARK)
         nav.pack(fill="both", expand=True, padx=11)
         self.nav = {}
-        for key in ("Übersicht", "Lager", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf"):
+        for key in ("Übersicht", "Lager", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf", "Arbeitsplatzprofile"):
             self.nav[key] = self.nav_button(nav, key)
         self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(12, 3))
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.3", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.4", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -143,6 +145,8 @@ class MagMate(tk.Tk):
             self.locations_page()
         elif self.current == "Intern auffüllen":
             self.internal_page()
+        elif self.current == "Arbeitsplatzprofile":
+            self.workplace_profiles.render()
         elif self.current == "Inventur":
             self.inventory_count.render()
         elif self.current == "Bestellungen":
@@ -234,11 +238,24 @@ class MagMate(tk.Tk):
 
     def open_stock(self, row_id, place_id=None):
         self.selected_place = place_id
+        self.stock_model = None
         self.stock_search.set("")
         self.stock_category.set("Alle Kategorien")
         self.stock_archive.set(False)
         self.selected_id = row_id
         self.show("Lager")
+
+    def open_model(self, product):
+        first = next((row for row in self.store.variants()
+                      if row["product_id"] == product["id"] and not row["archived"]), None)
+        if first:
+            self.selected_place = None
+            self.selected_id = first["id"]
+            self.stock_model = product["id"]
+            self.stock_search.set("")
+            self.stock_category.set(product["category"])
+            self.stock_archive.set(False)
+            self.show("Lager")
 
     def inventory(self):
         is_reorder = self.current == "Nachschub"
@@ -261,6 +278,8 @@ class MagMate(tk.Tk):
         self.categories.pack(side="left", padx=8)
         if not is_reorder:
             ttk.Checkbutton(bar, text="Archiv anzeigen", variable=self.stock_archive, command=self.update_stock_table).pack(side="left")
+        if not is_reorder and self.stock_model is not None:
+            self.button(bar, "Alle Modelle", self.clear_model).pack(side="left", padx=(7, 0))
         self.search_box.bind("<KeyRelease>", lambda _: self.update_stock_table())
         self.categories.bind("<<ComboboxSelected>>", lambda _: self.update_stock_table())
         content = tk.Frame(self.content, bg=BG)
@@ -297,6 +316,12 @@ class MagMate(tk.Tk):
         tk.Label(self.content, textvariable=self.stock_count, bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w", pady=(5, 0))
         self.update_stock_table()
 
+    def clear_model(self):
+        self.stock_model = None
+        self.stock_search.set("")
+        self.stock_category.set("Alle Kategorien")
+        self.render()
+
     def update_stock_table(self):
         text = self.stock_search.get().strip().casefold()
         category = self.stock_category.get()
@@ -304,6 +329,8 @@ class MagMate(tk.Tk):
         records = []
         for row in self.store.variants():
             if reorder and (row["archived"] or not (supplier_need(row) or row["on_order"])):
+                continue
+            if not reorder and self.stock_model is not None and row["product_id"] != self.stock_model:
                 continue
             if not reorder and row["archived"] and not self.stock_archive.get():
                 continue
@@ -766,6 +793,7 @@ class MagMate(tk.Tk):
                                      label.get(), shelf.get(), start.get(), minimum.get(), target.get(),
                                      product_id=item["product_id"] if adding_variant else None)
                 self.selected_id = ids[0]
+            self.stock_model = None
             self.stock_search.set("")
             self.stock_category.set("Alle Kategorien")
             self.show("Lager")

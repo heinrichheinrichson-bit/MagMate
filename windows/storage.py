@@ -63,6 +63,20 @@ CREATE TABLE IF NOT EXISTS purchase (
     cancelled INTEGER NOT NULL DEFAULT 0 CHECK(cancelled IN (0,1))
 );
 CREATE INDEX IF NOT EXISTS purchase_open_by_variant ON purchase(variant_id) WHERE cancelled=0;
+CREATE TABLE IF NOT EXISTS workplace (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL COLLATE NOCASE,
+    area TEXT NOT NULL COLLATE NOCASE,
+    demo INTEGER NOT NULL DEFAULT 0 CHECK (demo IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS workplace_product (
+    workplace_id INTEGER NOT NULL REFERENCES workplace(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES product(id),
+    issue INTEGER NOT NULL CHECK(issue IN (0,1)),
+    wear INTEGER NOT NULL CHECK(wear IN (0,1)),
+    CHECK(issue OR wear),
+    PRIMARY KEY (workplace_id, product_id)
+);
 """
 SELECT = """SELECT variant.id, variant.product_id, variant.label, variant.code, variant.quantity,
             variant.threshold, variant.target, variant.archived, product.name, product.category,
@@ -131,6 +145,26 @@ class Store:
                 if fresh:
                     self._seed_output_place(db)
 
+            if db.execute("INSERT OR IGNORE INTO settings VALUES ('arbeitsplatzprofile-1.4')").rowcount:
+                self._seed_workplaces(db)
+
+    def _seed_workplaces(self, db):
+        examples = [
+            ("Muster-Ausgabe", "Demo · Halle 1", [
+                ("ART-01-01", "Arbeitshose", 1, 0), ("ART-03-01", "Sicherheitsschuh", 1, 1)]),
+            ("Muster-Werkstatt", "Demo · Halle 2", [
+                ("ART-02-01", "Arbeitsjacke", 1, 0), ("ART-04-01", "Leichthelm", 0, 1)]),
+        ]
+        for name, area, assignments in examples:
+            workplace_id = db.execute("INSERT INTO workplace(name,area,demo) VALUES (?,?,1)", (name, area)).lastrowid
+            for code, expected_name, issue, wear in assignments:
+                product = db.execute("""SELECT product.id FROM product
+                                        JOIN variant ON variant.product_id=product.id
+                                        WHERE variant.code=? AND product.name=?""", (code, expected_name)).fetchone()
+                if product:
+                    db.execute("INSERT INTO workplace_product VALUES (?,?,?,?)",
+                               (workplace_id, product["id"], issue, wear))
+
     def _seed_output_place(self, db):
         place_id = db.execute("INSERT INTO place(code,name,hall,role) VALUES (?,?,?,?)",
                               ("FACH-H2-A01", "Ausgabe A01", "Halle 2", "Ausgabeplatz")).lastrowid
@@ -163,6 +197,54 @@ class Store:
     def products(self):
         with self.connect() as db:
             return list(db.execute("SELECT * FROM product ORDER BY name, category"))
+
+    def workplaces(self):
+        with self.connect() as db:
+            return list(db.execute("SELECT * FROM workplace ORDER BY demo,name,area"))
+
+    def save_workplace(self, name, area, workplace_id=None):
+        name = required(name, "Arbeitsplatzname")
+        area = " ".join(area.split())
+        if len(area) > 100:
+            raise ValueError("Der Bereich darf höchstens 100 Zeichen enthalten.")
+        with self.connect(write=True) as db:
+            if workplace_id is None:
+                return db.execute("INSERT INTO workplace(name,area) VALUES (?,?)", (name, area)).lastrowid
+            if not db.execute("UPDATE workplace SET name=?,area=? WHERE id=?",
+                              (name, area, workplace_id)).rowcount:
+                raise ValueError("Das Arbeitsplatzprofil ist nicht mehr vorhanden.")
+            return workplace_id
+
+    def remove_workplace(self, workplace_id):
+        with self.connect(write=True) as db:
+            db.execute("DELETE FROM workplace WHERE id=?", (workplace_id,))
+
+    def workplace_products(self, workplace_id):
+        with self.connect() as db:
+            return list(db.execute("""SELECT product.*, workplace_product.issue, workplace_product.wear,
+                                             EXISTS(SELECT 1 FROM variant WHERE product_id=product.id AND NOT archived) AS active
+                                      FROM workplace_product JOIN product ON product.id=workplace_product.product_id
+                                      WHERE workplace_id=? ORDER BY product.name,product.category""", (workplace_id,)))
+
+    def assign_workplace_product(self, workplace_id, product_id, issue, wear):
+        if not (issue or wear):
+            raise ValueError("Bitte Ausgabe, Tragepflicht oder beides auswählen.")
+        with self.connect(write=True) as db:
+            if not db.execute("SELECT 1 FROM workplace WHERE id=?", (workplace_id,)).fetchone():
+                raise ValueError("Das Arbeitsplatzprofil ist nicht mehr vorhanden.")
+            exists = db.execute("SELECT 1 FROM workplace_product WHERE workplace_id=? AND product_id=?",
+                                (workplace_id, product_id)).fetchone()
+            if not exists and not db.execute("SELECT 1 FROM variant WHERE product_id=? AND NOT archived",
+                                             (product_id,)).fetchone():
+                raise ValueError("Wähle einen Artikel mit einer aktiven Variante.")
+            db.execute("""INSERT INTO workplace_product VALUES (?,?,?,?)
+                          ON CONFLICT(workplace_id,product_id) DO UPDATE SET issue=excluded.issue,wear=excluded.wear""",
+                       (workplace_id, product_id, int(bool(issue)), int(bool(wear))))
+
+    def remove_workplace_product(self, workplace_id, product_id):
+        with self.connect(write=True) as db:
+            db.execute("DELETE FROM workplace_product WHERE workplace_id=? AND product_id=?",
+                       (workplace_id, product_id))
 
     def _product(self, db, name, category):
         db.execute("INSERT OR IGNORE INTO product(name,category) VALUES (?,?)", (name, category))

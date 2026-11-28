@@ -1,14 +1,22 @@
-# MagMate für Windows 1.3
+# MagMate für Windows 1.4
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.3.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.4.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.3.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.4.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.3 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.4 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
+
+## Arbeitsplatzprofile
+
+1. **Arbeitsplatzprofile → Neuer Arbeitsplatz** öffnen. Einen Namen eingeben. Eine Halle oder ein Bereich ist optional.
+2. Den Arbeitsplatz auswählen und **Artikel zuordnen** wählen. Ein Artikelmodell aus dem Lager wählen und **Ausgabe**, **Tragepflicht** oder beide Optionen aktivieren.
+3. Über **Varianten im Lager** gelangst du zu den vorhandenen Größen und Ausführungen des Modells. Bestand und Ausgabe werden wie gewohnt im Lager gebucht.
+
+Profile und Zuordnungen lassen sich bearbeiten und entfernen. Beim ersten Start mit Version 1.4 werden zwei als fiktiv gekennzeichnete Musterprofile angelegt. Sie dienen zur Vorführung und enthalten keine verbindlichen PSA-Vorgaben.
 
 ## Geführte Inventur
 
