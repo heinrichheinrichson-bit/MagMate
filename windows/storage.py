@@ -10,6 +10,21 @@ from uuid import uuid4
 
 from calendar_rules import RECURRENCES, occurs_on
 
+PURCHASE_TABLE = """CREATE TABLE IF NOT EXISTS purchase (
+    id INTEGER PRIMARY KEY,
+    variant_id INTEGER REFERENCES variant(id),
+    item_text TEXT,
+    supplier TEXT NOT NULL,
+    reference TEXT NOT NULL,
+    ordered_at TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK(quantity > 0),
+    received INTEGER NOT NULL DEFAULT 0 CHECK(received BETWEEN 0 AND quantity),
+    cancelled INTEGER NOT NULL DEFAULT 0 CHECK(cancelled IN (0,1)),
+    CHECK ((variant_id IS NULL AND item_text IS NOT NULL) OR
+           (variant_id IS NOT NULL AND item_text IS NULL))
+)"""
+PURCHASE_INDEX = "CREATE INDEX IF NOT EXISTS purchase_open_by_variant ON purchase(variant_id) WHERE cancelled=0;"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS product (
     id INTEGER PRIMARY KEY,
@@ -56,17 +71,7 @@ CREATE TABLE IF NOT EXISTS movement_place (
     movement_id INTEGER PRIMARY KEY REFERENCES movement(id),
     route TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS purchase (
-    id INTEGER PRIMARY KEY,
-    variant_id INTEGER NOT NULL REFERENCES variant(id),
-    supplier TEXT NOT NULL,
-    reference TEXT NOT NULL,
-    ordered_at TEXT NOT NULL,
-    quantity INTEGER NOT NULL CHECK(quantity > 0),
-    received INTEGER NOT NULL DEFAULT 0 CHECK(received BETWEEN 0 AND quantity),
-    cancelled INTEGER NOT NULL DEFAULT 0 CHECK(cancelled IN (0,1))
-);
-CREATE INDEX IF NOT EXISTS purchase_open_by_variant ON purchase(variant_id) WHERE cancelled=0;
+""" + PURCHASE_TABLE + ";" + PURCHASE_INDEX + """
 CREATE TABLE IF NOT EXISTS workplace (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL COLLATE NOCASE,
@@ -166,6 +171,13 @@ class Store:
         with self.connect() as db:
             db.executescript(SCHEMA)
             db.execute("BEGIN IMMEDIATE")
+            if "item_text" not in {row["name"] for row in db.execute("PRAGMA table_info(purchase)")}:
+                db.execute("ALTER TABLE purchase RENAME TO purchase_previous")
+                db.execute(PURCHASE_TABLE)
+                db.execute("""INSERT INTO purchase(id,variant_id,supplier,reference,ordered_at,quantity,received,cancelled)
+                    SELECT id,variant_id,supplier,reference,ordered_at,quantity,received,cancelled FROM purchase_previous""")
+                db.execute("DROP TABLE purchase_previous")
+                db.execute(PURCHASE_INDEX)
             fresh = db.execute("INSERT OR IGNORE INTO settings VALUES ('initialisiert')").rowcount
             if fresh:
                 for group in json.loads(demo_path.read_text(encoding="utf-8")):
@@ -836,15 +848,20 @@ class Store:
 
     def purchases(self):
         with self.connect() as db:
-            return list(db.execute("""SELECT purchase.*, product.name, variant.label, variant.code
-                                      FROM purchase JOIN variant ON variant.id=purchase.variant_id
-                                      JOIN product ON product.id=variant.product_id
+            return list(db.execute("""SELECT purchase.*, COALESCE(product.name, purchase.item_text) AS name,
+                                      COALESCE(variant.label, '') AS label, COALESCE(variant.code, '') AS code
+                                      FROM purchase LEFT JOIN variant ON variant.id=purchase.variant_id
+                                      LEFT JOIN product ON product.id=variant.product_id
                                       ORDER BY purchase.id DESC"""))
 
     def order(self, row_id, supplier, reference, amount, ordered_day=None):
         return self.order_many(supplier, reference, {row_id: amount}, ordered_day)[0]
 
-    def order_many(self, supplier, reference, positions, ordered_day=None):
+    def order_manual(self, item_text, supplier, reference, amount, ordered_day=None):
+        return self.order_many(supplier, reference, {None: amount}, ordered_day,
+                               item_text=required(item_text, "Artikelbezeichnung"))[0]
+
+    def order_many(self, supplier, reference, positions, ordered_day=None, *, item_text=None):
         supplier = required(supplier, "Lieferant")
         reference = " ".join(reference.split())
         if len(reference) > 100:
@@ -869,10 +886,14 @@ class Store:
             for row_id, amount in positions.items():
                 count = integer(amount, "Bestellmenge", 1)
                 row = db.execute("SELECT archived FROM variant WHERE id=?", (row_id,)).fetchone()
-                if row is None or row["archived"]:
+                if row_id is None:
+                    if not item_text:
+                        raise ValueError("Bitte eine Artikelbezeichnung eingeben.")
+                elif row is None or row["archived"]:
                     raise ValueError("Alle gewählten Varianten müssen aktiv sein.")
-                order_id = db.execute("""INSERT INTO purchase(variant_id,supplier,reference,ordered_at,quantity)
-                    VALUES (?,?,?,?,?)""", (row_id, supplier, reference, timestamp, count)).lastrowid
+                order_id = db.execute("""INSERT INTO purchase(variant_id,item_text,supplier,reference,ordered_at,quantity)
+                    VALUES (?,?,?,?,?,?)""", (row_id, item_text if row_id is None else None,
+                                              supplier, reference, timestamp, count)).lastrowid
                 result.append(order_id)
         return result
 
@@ -895,6 +916,9 @@ class Store:
             raise ValueError("Diese Position ist nicht mehr offen.")
         if count > order["quantity"] - order["received"]:
             raise ValueError("Die gelieferte Menge übersteigt die offene Bestellmenge.")
+        if order["variant_id"] is None:
+            db.execute("UPDATE purchase SET received=received+? WHERE id=?", (count, purchase_id))
+            return None
         place = db.execute("SELECT role FROM place WHERE id=?", (place_id,)).fetchone()
         if place is None or place["role"] != "Hauptlager":
             raise ValueError("Wähle einen Platz im Hauptlager.")

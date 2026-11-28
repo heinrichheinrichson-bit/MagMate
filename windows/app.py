@@ -103,7 +103,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.14", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.15", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -742,7 +742,8 @@ class MagMate(tk.Tk):
 
     def orders_page(self):
         self.heading("Bestellungen", "Spaltenüberschrift anklicken, um die Liste zu sortieren.",
-                     [("Neue Position", self.order_form, True)])
+                     [("Lagerartikel erfassen", self.order_form, False),
+                      ("Freitext erfassen", lambda: self.order_form(manual=True), True)])
         filters = tk.Frame(self.content, bg=BG)
         filters.pack(fill="x", pady=(0, 9))
         self.text(filters, "Anzeigen").pack(side="left", padx=(0, 7))
@@ -785,7 +786,8 @@ class MagMate(tk.Tk):
                     self.button(actions, f"Lieferung buchen ({len(related)})",
                                 lambda: open_delivery(self, related), GREEN, WHITE).pack(side="left", padx=4)
                 else:
-                    self.button(actions, "Wareneingang buchen", lambda: self.receive_form(row), GREEN, WHITE).pack(side="left", padx=4)
+                    label = "Lieferung erfassen" if row["variant_id"] is None else "Wareneingang buchen"
+                    self.button(actions, label, lambda: self.receive_form(row), GREEN, WHITE).pack(side="left", padx=4)
                 self.button(actions, "Rest stornieren", lambda: self.cancel_order(row)).pack(side="left")
             ordered = datetime.fromisoformat(row["ordered_at"]).astimezone()
             caption = f'Position Nr. {row["id"]} · Bestellt am {ordered:%d.%m.%Y}'
@@ -804,7 +806,7 @@ class MagMate(tk.Tk):
                     continue
                 state = ("Rest storniert" if row["received"] else "Storniert") if row["cancelled"] else (
                     "Geliefert" if not is_open(row) else "Teillieferung" if row["received"] else "Offen")
-                article = f'{row["name"]} · {row["label"]}'
+                article = row["name"] if row["variant_id"] is None else f'{row["name"]} · {row["label"]}'
                 terms = f'{article} {row["code"]} {row["supplier"]} {row["reference"]} {state}'
                 if query not in terms.casefold():
                     continue
@@ -858,24 +860,33 @@ class MagMate(tk.Tk):
     def order_date_field(self, form, row):
         return self.field(form, "Bestellt am (TT.MM.JJJJ)", date.today().strftime("%d.%m.%Y"), row=row)
 
-    def order_form(self, item=None):
-        variants = {f'{row["name"]} · {row["label"]} ({row["code"]})': row["id"]
-                    for row in self.store.variants() if not row["archived"]}
+    def order_form(self, item=None, *, manual=False):
+        variants = {} if manual else {f'{row["name"]} · {row["label"]} ({row["code"]})': row["id"]
+                                      for row in self.store.variants() if not row["archived"]}
         chosen = next((key for key, row_id in variants.items() if item is not None and item["id"] == row_id), "")
 
         def save():
-            if variant.get() not in variants:
-                raise ValueError("Bitte eine Variante auswählen.")
-            self.selected_order = self.store.order(variants[variant.get()], supplier.get(), reference.get(), amount.get(), ordered.get())
+            if manual:
+                self.selected_order = self.store.order_manual(
+                    variant.get(), supplier.get(), reference.get(), amount.get(), ordered.get())
+            else:
+                if variant.get() not in variants:
+                    raise ValueError("Bitte eine Variante auswählen.")
+                self.selected_order = self.store.order(
+                    variants[variant.get()], supplier.get(), reference.get(), amount.get(), ordered.get())
             self.order_filter = False
             self.order_search.set("")
             self.show("Bestellungen")
             self.notice.set("Bestellposition erfasst.")
 
-        window, form = self.dialog("Bestellposition erfassen",
-            "Erfasse hier eine Bestellung, die du beim Lieferanten aufgegeben hast.", "Erfassen", save)
-        variant, selector = self.field(form, "Artikel / Variante", chosen, options=list(variants), row=0)
-        selector.configure(state="readonly")
+        title = "Freitextbestellung erfassen" if manual else "Bestellposition erfassen"
+        description = ("Gib ein, was du beim Lieferanten bestellt hast. Größe oder Ausführung kannst du dazuschreiben."
+                       if manual else "Erfasse hier eine Bestellung, die du beim Lieferanten aufgegeben hast.")
+        window, form = self.dialog(title, description, "Erfassen", save)
+        variant, selector = self.field(form, "Artikelbezeichnung" if manual else "Artikel / Variante",
+                                       chosen, options=None if manual else list(variants), row=0)
+        if not manual:
+            selector.configure(state="readonly")
         supplier, focus = self.field(form, "Lieferant", row=1)
         reference, _ = self.field(form, "Bestellreferenz (optional)", row=2)
         suggested = supplier_need(item) if item is not None else 0
@@ -884,6 +895,21 @@ class MagMate(tk.Tk):
         self.open_dialog(window, focus if chosen else selector)
 
     def receive_form(self, row):
+        if row["variant_id"] is None:
+            remaining = row["quantity"] - row["received"]
+
+            def save():
+                self.store.receive(row["id"], None, amount.get())
+                self.order_filter = self.order_filter or int(amount.get()) == remaining
+                self.render()
+                self.notice.set("Liefermenge zur Freitextbestellung erfasst.")
+
+            window, form = self.dialog("Lieferung erfassen",
+                f'{row["name"]} · {remaining} offen. Die Lieferung wird bei der Bestellung vermerkt.',
+                "Lieferung erfassen", save)
+            amount, focus = self.field(form, "Jetzt geliefert", row=0)
+            self.open_dialog(window, focus)
+            return
         choices = self.place_choices([p for p in self.store.places() if p["role"] == "Hauptlager"])
         if not choices:
             messagebox.showinfo("Wareneingang", "Lege zuerst einen Platz im Hauptlager an.", parent=self)
