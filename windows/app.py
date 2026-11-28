@@ -10,6 +10,7 @@ from tkinter import ttk, filedialog, messagebox
 from labels import export_labels
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
+from pick_list import PickList
 from storage import Store
 
 RESOURCES = Path(__file__).resolve().parent
@@ -45,6 +46,7 @@ class MagMate(tk.Tk):
     def __init__(self, store):
         super().__init__()
         self.store = store
+        self.pick_list = PickList(self)
         self.inventory_count = InventoryCount(self)
         self.workplace_profiles = WorkplaceProfiles(self)
         self.title("MagMate · Magazinverwaltung")
@@ -84,13 +86,13 @@ class MagMate(tk.Tk):
         nav = tk.Frame(self.rail, bg=DARK)
         nav.pack(fill="both", expand=True, padx=11)
         self.nav = {}
-        for key in ("Übersicht", "Lager", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf", "Arbeitsplatzprofile"):
+        for key in ("Übersicht", "Lager", "Besorgungsliste", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf", "Arbeitsplatzprofile"):
             self.nav[key] = self.nav_button(nav, key)
         self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(12, 3))
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.4", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.5", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -119,7 +121,7 @@ class MagMate(tk.Tk):
 
     def nav_button(self, parent, key, compact=False):
         control = self.button(parent, key, lambda: self.show(key), DARK, "#d0e4e2")
-        control.configure(anchor="w", pady=3 if compact else 4)
+        control.configure(anchor="w", pady=3)
         control.pack(fill="x", pady=1)
         return control
 
@@ -141,6 +143,8 @@ class MagMate(tk.Tk):
             self.home()
         elif self.current in ("Lager", "Nachschub"):
             self.inventory()
+        elif self.current == "Besorgungsliste":
+            self.pick_list.render()
         elif self.current == "Lagerplätze":
             self.locations_page()
         elif self.current == "Intern auffüllen":

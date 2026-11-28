@@ -77,6 +77,18 @@ CREATE TABLE IF NOT EXISTS workplace_product (
     CHECK(issue OR wear),
     PRIMARY KEY (workplace_id, product_id)
 );
+CREATE TABLE IF NOT EXISTS request (
+    id INTEGER PRIMARY KEY,
+    variant_id INTEGER NOT NULL REFERENCES variant(id),
+    place_id INTEGER NOT NULL REFERENCES place(id),
+    recipient TEXT NOT NULL,
+    note TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK(quantity > 0),
+    ready INTEGER NOT NULL DEFAULT 0 CHECK(ready >= 0),
+    issued INTEGER NOT NULL DEFAULT 0 CHECK(issued >= 0),
+    cancelled INTEGER NOT NULL DEFAULT 0 CHECK(cancelled >= 0),
+    CHECK(ready + issued + cancelled <= quantity)
+);
 """
 SELECT = """SELECT variant.id, variant.product_id, variant.label, variant.code, variant.quantity,
             variant.threshold, variant.target, variant.archived, product.name, product.category,
@@ -197,6 +209,83 @@ class Store:
     def products(self):
         with self.connect() as db:
             return list(db.execute("SELECT * FROM product ORDER BY name, category"))
+
+    def requests(self):
+        with self.connect() as db:
+            return list(db.execute("""SELECT request.*, product.name, variant.label, variant.code,
+                                             place.hall, place.name AS place_name, place.code AS place_code,
+                                             request.quantity - ready - issued - cancelled AS pending,
+                                             COALESCE((SELECT placement.quantity FROM placement
+                                               WHERE placement.variant_id=request.variant_id AND placement.place_id=request.place_id),0) AS available
+                                      FROM request
+                                      JOIN variant ON variant.id=request.variant_id
+                                      JOIN product ON product.id=variant.product_id
+                                      JOIN place ON place.id=request.place_id
+                                      ORDER BY request.id"""))
+
+    def add_request(self, row_id, place_id, recipient, amount, note):
+        recipient = required(recipient, "Für wen")
+        amount = integer(amount, "Menge", 1)
+        note = note.strip()
+        if len(note) > 240:
+            raise ValueError("Die Notiz darf höchstens 240 Zeichen enthalten.")
+        with self.connect(write=True) as db:
+            if not db.execute("SELECT 1 FROM variant WHERE id=? AND NOT archived", (row_id,)).fetchone():
+                raise ValueError("Bitte eine aktive Artikelvariante wählen.")
+            if not db.execute("SELECT 1 FROM place WHERE id=?", (place_id,)).fetchone():
+                raise ValueError("Bitte einen Lagerplatz wählen.")
+            return db.execute("""INSERT INTO request(variant_id,place_id,recipient,note,quantity)
+                                 VALUES (?,?,?,?,?)""", (row_id, place_id, recipient, note, amount)).lastrowid
+
+    def move_request(self, request_id, place_id):
+        with self.connect(write=True) as db:
+            if not db.execute("SELECT 1 FROM place WHERE id=?", (place_id,)).fetchone():
+                raise ValueError("Bitte einen Lagerplatz wählen.")
+            changed = db.execute("""UPDATE request SET place_id=?
+                                    WHERE id=? AND ready=0 AND quantity>issued+cancelled""",
+                                 (place_id, request_id)).rowcount
+            if not changed:
+                raise ValueError("Ändere den Holplatz, sobald keine Menge mehr bereitliegt.")
+
+    def pick_requests(self, row_id, place_id, amount):
+        count = integer(amount, "Geholte Menge", 1)
+        with self.connect(write=True) as db:
+            rows = db.execute("""SELECT id, quantity-ready-issued-cancelled AS pending FROM request
+                                 WHERE variant_id=? AND place_id=? AND quantity>ready+issued+cancelled
+                                 ORDER BY id""", (row_id, place_id)).fetchall()
+            if count > sum(row["pending"] for row in rows):
+                raise ValueError("Die Menge übersteigt die offenen Anfragen.")
+            self._book(db, row_id, "Entnahme", count, "Besorgungsliste · bereitgelegt", place_id)
+            for row in rows:
+                picked = min(count, row["pending"])
+                db.execute("UPDATE request SET ready=ready+? WHERE id=?", (picked, row["id"]))
+                count -= picked
+                if not count:
+                    break
+
+    def issue_request(self, request_id, amount):
+        count = integer(amount, "Ausgegebene Menge", 1)
+        with self.connect(write=True) as db:
+            changed = db.execute("""UPDATE request SET ready=ready-?,issued=issued+?
+                                    WHERE id=? AND ready>=?""", (count, count, request_id, count)).rowcount
+            if not changed:
+                raise ValueError("Die Menge übersteigt die bereitgelegte Menge.")
+
+    def cancel_request(self, request_id):
+        with self.connect(write=True) as db:
+            changed = db.execute("""UPDATE request SET cancelled=quantity-ready-issued
+                                    WHERE id=? AND quantity>ready+issued+cancelled""", (request_id,)).rowcount
+            if not changed:
+                raise ValueError("Diese Anfrage hat keine offene Menge.")
+
+    def return_request(self, request_id, amount):
+        count = integer(amount, "Rückgabemenge", 1)
+        with self.connect(write=True) as db:
+            row = db.execute("SELECT variant_id,place_id,ready FROM request WHERE id=?", (request_id,)).fetchone()
+            if not row or count>row["ready"]:
+                raise ValueError("Die Menge übersteigt die bereitgelegte Menge.")
+            self._book(db, row["variant_id"], "Zugang", count, "Besorgungsliste · zurückgelegt", row["place_id"])
+            db.execute("UPDATE request SET ready=ready-?,cancelled=cancelled+? WHERE id=?", (count, count, request_id))
 
     def workplaces(self):
         with self.connect() as db:
@@ -420,6 +509,9 @@ class Store:
             if archived and db.execute("""SELECT 1 FROM purchase
                                          WHERE variant_id=? AND cancelled=0 AND received<quantity""", (row_id,)).fetchone():
                 raise ValueError("Für diese Variante gibt es offene Bestellpositionen.")
+            if archived and db.execute("""SELECT 1 FROM request WHERE variant_id=?
+                                         AND (ready>0 OR quantity>ready+issued+cancelled)""", (row_id,)).fetchone():
+                raise ValueError("Für diese Variante gibt es offene oder bereitgelegte Anfragen.")
             db.execute("UPDATE variant SET archived=? WHERE id=?", (int(archived), row_id))
 
     def book(self, row_id, kind, amount, note, place_id):

@@ -1,14 +1,23 @@
-# MagMate für Windows 1.4
+# MagMate für Windows 1.5
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.4.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.5.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.4.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.5.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.4 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.5 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
+
+## Besorgungsliste
+
+1. Unter **Besorgungsliste → Neue Anfrage** ein Kürzel oder einen Namen, Artikel und Größe, Menge und Holplatz eingeben. Eine Notiz ist optional.
+2. **Holansicht** öffnen. MagMate fasst offene Mengen je Artikelvariante und Lagerplatz zusammen. Über **Holliste als PDF** kannst du die Liste ohne Namen ausdrucken.
+3. **Geholte Menge buchen** zieht die tatsächlich geholte Menge vom gewählten Lagerplatz ab und markiert sie als **Bereit**. Bei einer Teilmenge werden die zuerst erfassten Anfragen zuerst bedient. Fehlende Stücke bleiben offen.
+4. Unter **Anfragen** stehen die Mengen pro Person. **Ausgabe bestätigen** setzt die übergebene Menge auf **Ausgegeben**. Dieselbe Menge wird dabei nicht erneut vom Lager abgezogen.
+
+Bei einem Engpass hilft **Holplatz ändern**, solange für die Anfrage keine Menge mehr bereitliegt. Über **Offen streichen** kannst du eine offene Menge absagen. **Zurück ins Lager** bucht bereitgelegte Stücke wieder am ursprünglichen Platz ein. Abgeschlossene Anfragen sind über **Erledigte anzeigen** erreichbar.
 
 ## Arbeitsplatzprofile
 
