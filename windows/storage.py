@@ -245,13 +245,21 @@ class Store:
     def _seed_output_place(self, db):
         place_id = db.execute("INSERT INTO place(code,name,hall,role) VALUES (?,?,?,?)",
                               ("FACH-H2-A01", "Ausgabe A01", "Halle 2", "Ausgabeplatz")).lastrowid
-        jacket = db.execute("SELECT id,quantity,shelf FROM variant WHERE code='ART-02-02'").fetchone()
-        source_id = db.execute("SELECT id FROM place WHERE code=?", (jacket["shelf"],)).fetchone()[0]
-        self._set_quantity(db, jacket["id"], source_id, jacket["quantity"] - 1)
-        db.execute("INSERT INTO placement(variant_id,place_id,quantity,threshold,target) VALUES (?,?,1,2,4)",
-                   (jacket["id"], place_id))
-        self._record(db, jacket["id"], "Umbuchung", 1, jacket["quantity"], "Demodaten",
-                     jacket["shelf"] + " → FACH-H2-A01")
+        examples = [
+            ("ART-02-02", 1, 2, 4),
+            ("ART-01-04", 2, None, None),
+            ("ART-03-03", 2, None, None),
+        ]
+        for code, count, threshold, target in examples:
+            item = db.execute("SELECT id,quantity,shelf FROM variant WHERE code=?", (code,)).fetchone()
+            if item is None or item["quantity"] <= count:
+                continue
+            source_id = db.execute("SELECT id FROM place WHERE code=?", (item["shelf"],)).fetchone()[0]
+            self._set_quantity(db, item["id"], source_id, item["quantity"] - count)
+            db.execute("INSERT INTO placement(variant_id,place_id,quantity,threshold,target) VALUES (?,?,?,?,?)",
+                       (item["id"], place_id, count, threshold, target))
+            self._record(db, item["id"], "Umbuchung", count, item["quantity"], "Demodaten",
+                         item["shelf"] + " → FACH-H2-A01")
 
     @contextmanager
     def connect(self, write=False):

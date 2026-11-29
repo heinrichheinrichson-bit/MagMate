@@ -104,7 +104,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.17", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.18", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -316,7 +316,7 @@ class MagMate(tk.Tk):
                          [("Intern auffüllen", lambda: self.show("Intern auffüllen"), False),
                           ("Sammelbestellung", self.bulk_order, True)])
         else:
-            self.heading("Lager", "Bestand je Lagerort. Spaltenüberschrift zum Sortieren anklicken.",
+            self.heading("Lager", "Menge hier gilt für den Lagerort, Gesamt für alle Lagerorte der Variante.",
                          [("QR-Etiketten", self.print_dialog, False), ("Neuer Artikel", lambda: self.edit_form("new"), True)])
         if is_reorder:
             manual = tk.Frame(self.content, bg=BG)
@@ -345,7 +345,7 @@ class MagMate(tk.Tk):
         if not is_reorder and self.stock_model is not None:
             self.button(bar, "Alle Modelle", self.clear_model).pack(side="left", padx=(7, 0))
         if not is_reorder:
-            self.button(bar, "Gesamtübersicht" if self.stock_details else "Artikelaktionen",
+            self.button(bar, "Gesamtübersicht" if self.stock_details else "Artikeldetails",
                         self.toggle_stock_details).pack(side="left", padx=(7, 0))
         self.search_box.bind("<KeyRelease>", lambda _: self.update_stock_table())
         self.categories.bind("<<ComboboxSelected>>", lambda _: self.update_stock_table())
@@ -359,8 +359,8 @@ class MagMate(tk.Tk):
             columns = [("article","Artikel / Variante",128), ("qty","Gesamt",66),
                        ("ordered","Unterwegs",90), ("action","Vorschlag",88)]
         else:
-            columns = [("article","Artikel / Variante",150), ("category","Kategorie",90),
-                       ("location","Lagerort",192), ("local","Vor Ort",62), ("total","Gesamt",60), ("status","Status",86)]
+            columns = [("article","Artikel",150), ("category","Kategorie",90),
+                       ("location","Lagerort",192), ("local","Menge hier",89), ("total","Gesamt",74), ("status","Status",86)]
         table = self.make_table(shell, columns, (), on_open=self.show_stock if is_reorder else None)
         if is_reorder:
             self.reorder_columns = columns
@@ -461,6 +461,8 @@ class MagMate(tk.Tk):
                     records.append((key, (caption, row["quantity"], row["on_order"], proposal), tag))
                     self.stock_rows[key] = (row["id"], None)
             else:
+                if row["name"].casefold().endswith(" " + row["label"].casefold()):
+                    caption = row["name"]
                 for place in locations.get(row["id"], [None]):
                     location = "Kein Lagerort"
                     if place:
@@ -492,6 +494,12 @@ class MagMate(tk.Tk):
                 if key in ("article", "category", "location", "status"):
                     width = max((face.measure(record[1][index]) + 16 for record in records), default=minimum)
                     self.stock_tree.column(key, minwidth=max(minimum, width))
+            shown_totals = set()
+            for index, (key, values, tag) in enumerate(records):
+                variant_id = self.stock_rows[key][0]
+                if variant_id in shown_totals:
+                    records[index] = (key, (*values[:4], "", values[5]), tag)
+                shown_totals.add(variant_id)
         if reorder:
             field, descending = self.reorder_sort
             column = [key for key, _, _ in self.reorder_columns].index(field)
