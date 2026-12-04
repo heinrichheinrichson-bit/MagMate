@@ -1,10 +1,10 @@
-# MagMate für Android 1.2
+# MagMate für Android 1.3
 
 MagMate ist eine native Android-Demo für das Galaxy S22 und andere Geräte ab Android 11. Eine vorhandene MagMate-Testversion kannst du direkt aktualisieren. Die gespeicherten Daten bleiben erhalten. Python und SQLite sind in der App enthalten. Die App speichert alles auf dem Handy und kann im Flugmodus verwendet werden.
 
 ## Auf dem Galaxy S22 installieren
 
-1. **MagMate-S22-1.2.apk** herunterladen oder per USB ins Verzeichnis **Download** auf dem Handy kopieren.
+1. **MagMate-S22-1.3.apk** herunterladen oder per USB ins Verzeichnis **Download** auf dem Handy kopieren.
 2. In **Eigene Dateien → Downloads** auf die APK tippen. Falls Android nachfragt, die Installation für **Eigene Dateien** erlauben und bestätigen. Hinweise zu Samsungs **Automatischer Sperre** stehen in der Gerätehilfe. [Samsung-Installationshilfe](https://www.samsung.com/us/support/troubleshoot/TSG10001914/)
 3. **MagMate** über das App-Symbol öffnen. Beim ersten Einsatz von **QR-Kamera öffnen** den Kamerazugriff zulassen.
 
@@ -13,6 +13,10 @@ MagMate ist eine native Android-Demo für das Galaxy S22 und andere Geräte ab A
 Öffne **Übersicht → Besorgungsliste → Anfragen erfassen**. Gib Name oder Kürzel ein und tippe beispielsweise **Hosen → Arbeitshose → 52**. Prüfe die Menge, ergänze bei Bedarf eine Notiz und tippe **Hinzufügen**. Für weitere Artikel bleibt die Person ausgewählt. **Person wechseln** beginnt eine Erfassung für jemand anderen.
 
 Unter **Zur Besorgungsliste** siehst du die gespeicherten Anfragen und kannst sie bei Bedarf entfernen. Die Erfassung lässt den Lagerbestand unverändert und funktioniert offline. Die Android-Anfragen liegen lokal auf dem Handy, getrennt von Windows.
+
+## Erstausstattung
+
+Unter **Besorgungsliste → Erstausstattung** wählst du ein fiktives Arbeitsplatzprofil. Gib Name oder Kürzel an, wähle Größen und passe Mengen an. Entferne den Haken bei Artikeln, die schon vorhanden sind. **Hinzufügen** speichert alle ausgewählten Positionen gemeinsam in der lokalen Besorgungsliste.
 
 ## Kurzer Test
 

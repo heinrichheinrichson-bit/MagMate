@@ -221,6 +221,13 @@ def run(action, payload):
                 booking(db, data)
             elif action == "request_add":
                 add_supply_request(db, data)
+            elif action == "request_kit":
+                recipient = required(data["recipient"], 80)
+                items = data["items"]
+                if not 1 <= len(items) <= 30:
+                    raise ValueError("Bitte mindestens einen Artikel auswählen.")
+                for item in items:
+                    add_supply_request(db, {**item, "recipient": recipient, "note": ""})
             elif action == "request_remove":
                 db.execute("DELETE FROM supply_requests WHERE id=?", (data["id"],))
             elif action == "save" and data["table"] in ("events", "contacts", "tasks"):

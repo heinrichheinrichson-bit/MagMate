@@ -49,6 +49,11 @@ public class MainActivity extends Activity {
     private static final int SCAN = 21, CAMERA = 22;
     private static final Locale AUSTRIA = Locale.forLanguageTag("de-AT");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy", AUSTRIA);
+    private static final String[][] WORKPLACES = {
+            {"Magazinausgabe", "Arbeitshose, Arbeitsjacke, Sicherheitsschuh", "Sicherheitsschuh"},
+            {"Schmiedebereich", "Schmiedehelm, Hitzeschutzvisier, Sicherheitsschuh", "Schmiedehelm, Hitzeschutzvisier, Sicherheitsschuh"},
+            {"Werkstattgang", "Leichthelm, Klarsichtvisier", "Leichthelm"}
+        };
     private final String[] sections = {"Übersicht", "Lager", "Kalender", "Arbeit", "Mehr"};
     private final String[] symbols = {"⌂", "▤", "▦", "☑", "⋯"};
     private LinearLayout body;
@@ -273,6 +278,7 @@ public class MainActivity extends Activity {
             case "Arbeit": work(); break;
             case "Mehr": more(); break;
             case "Besorgungsliste": requestList(); break;
+            case "Erstausstattung": starterProfiles(); break;
             case "Schnellerfassung": requestEntry(); break;
             case "Kontakte": contacts(); break;
             case "Arbeitsplätze": profiles(); break;
@@ -874,6 +880,7 @@ public class MainActivity extends Activity {
     private void requestList() {
         header("Besorgungsliste", "Anfragen auf diesem Smartphone");
         add(body, button("Anfragen erfassen", GREEN, WHITE, () -> go("Schnellerfassung")), 12);
+        add(body, button("Erstausstattung", WHITE, GREEN, () -> go("Erstausstattung")), 12);
         List<JSONObject> requests = list("supply_requests");
         if (requests.isEmpty()) note(body, "Noch keine Anfragen erfasst.");
         for (JSONObject request : requests) {
@@ -891,6 +898,88 @@ public class MainActivity extends Activity {
                 .show()), 0);
             add(body, panel, 8);
         }
+    }
+
+    private void starterProfiles() {
+        header("Erstausstattung", "Arbeitsplatz wählen");
+        note(body, "Fiktive Profile als Vorlage für die Besorgungsliste.");
+        for (String[] workplace : WORKPLACES) {
+            add(body, button(workplace[0], WHITE, GREEN, () -> starterKit(workplace)), 8);
+        }
+        add(body, button("Zur Besorgungsliste", WHITE, GREEN, () -> go("Besorgungsliste")), 0);
+    }
+
+    private void starterKit(String[] workplace) {
+        LinearLayout form = form();
+        EditText person = field(form, "Name oder Kürzel", requestPerson,
+                               InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        person.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+        note(form, "Wähle die Größen. Entferne den Haken bei Artikeln, die schon vorhanden sind.");
+        List<JSONObject> stock = list("stock");
+        List<java.util.function.Consumer<JSONArray>> selectedItems = new ArrayList<>();
+        java.util.Set<String> products = new java.util.LinkedHashSet<>(List.of(workplace[1].split(", ")));
+        products.addAll(List.of(workplace[2].split(", ")));
+        for (String product : products) {
+            List<JSONObject> variants = new ArrayList<>();
+            for (JSONObject item : stock) if (product.equals(item.optString("name"))) variants.add(item);
+            LinearLayout panel = card();
+            CheckBox include = new CheckBox(this);
+            include.setText(product);
+            include.setTextSize(17);
+            include.setChecked(!variants.isEmpty());
+            include.setEnabled(!variants.isEmpty());
+            add(panel, include, 4);
+            if (variants.isEmpty()) {
+                note(panel, "Keine Variante im Katalog.");
+                add(form, panel, 8);
+                continue;
+            }
+            List<String> options = new ArrayList<>();
+            if (variants.size() > 1) options.add("Größe oder Ausführung wählen");
+            for (JSONObject item : variants) options.add(item.optString("variant"));
+            Spinner size = spinner(options);
+            size.setContentDescription("Größe oder Ausführung für " + product);
+            add(panel, size, 4);
+            EditText amount = field(panel, "Menge", "1", InputType.TYPE_CLASS_NUMBER);
+            amount.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(3)});
+            include.setOnCheckedChangeListener((button, checked) -> {
+                size.setEnabled(checked);
+                amount.setEnabled(checked);
+            });
+            add(form, panel, 8);
+            selectedItems.add(result -> {
+                if (!include.isChecked()) return;
+                int index = size.getSelectedItemPosition() - (variants.size() > 1 ? 1 : 0);
+                if (index < 0) throw new IllegalArgumentException("Bitte Größe für " + product + " auswählen.");
+                int count = quantityValue(amount);
+                if (count < 1) throw new IllegalArgumentException("Bitte eine gültige Menge für " + product + " eingeben.");
+                result.put(args("stock_id", variants.get(index).optInt("id"), "quantity", count));
+            });
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(workplace[0])
+            .setView(scroller(form)).setNegativeButton("Abbrechen", null)
+            .setPositiveButton("Hinzufügen", null).create();
+        dialog.show();
+        dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String name = value(person).trim();
+            if (name.isEmpty()) {
+                person.setError("Bitte Name oder Kürzel eingeben.");
+                person.requestFocus();
+                return;
+            }
+            try {
+                JSONArray items = new JSONArray();
+                for (java.util.function.Consumer<JSONArray> collect : selectedItems) collect.accept(items);
+                data = call("request_kit", args("recipient", name, "items", items));
+                requestPerson = name;
+                requestCategory = "";
+                requestModel = "";
+                dialog.dismiss();
+                go("Besorgungsliste");
+                toast(items.length() + " Positionen zur Besorgungsliste hinzugefügt.");
+            } catch (RuntimeException error) { toast(error.getMessage()); }
+        });
     }
 
     private void requestEntry() {
@@ -1010,12 +1099,7 @@ public class MainActivity extends Activity {
 
     private void profiles() {
         header("Arbeitsplatzprofile", "Fiktive Beispiele ohne verbindliche PSA-Vorgaben");
-        String[][] examples = {
-            {"Magazinausgabe", "Arbeitshose, Arbeitsjacke, Sicherheitsschuhe", "Sicherheitsschuhe"},
-            {"Schmiedebereich", "Schmiedehelm, Hitzeschutzvisier, Sicherheitsschuhe", "Schmiedehelm, Hitzeschutzvisier, Sicherheitsschuhe"},
-            {"Werkstattgang", "Leichthelm, Klarsichtvisier", "Leichthelm"}
-        };
-        for (String[] example : examples) {
+        for (String[] example : WORKPLACES) {
             LinearLayout panel = card();
             add(panel, text(example[0], 21, INK, true), 9);
             add(panel, text("Ausgabe im Beispiel", 15, GREEN, true), 2);
@@ -1036,6 +1120,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (screen.equals("Schnellerfassung")) requestStepBack();
+        else if (screen.equals("Erstausstattung")) go("Besorgungsliste");
         else if (screen.equals("Kontakte") || screen.equals("Arbeitsplätze")) go("Mehr");
         else if (!screen.equals("Übersicht")) go("Übersicht");
         else super.onBackPressed();
