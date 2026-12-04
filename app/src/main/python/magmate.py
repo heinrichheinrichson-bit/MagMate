@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS checks(
  id INTEGER PRIMARY KEY, round_id INTEGER REFERENCES rounds(id) ON DELETE CASCADE,
  title TEXT, done INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS supply_requests(
+ id INTEGER PRIMARY KEY, stock_id INTEGER NOT NULL REFERENCES stock(id),
+ recipient TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 999),
+ note TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY);
 """
 
@@ -99,6 +104,8 @@ def state(db):
         "stock": rows(db, "SELECT * FROM stock ORDER BY id"),
         "movements": rows(db, """SELECT m.*, s.name, s.variant FROM movements m
                                   JOIN stock s ON s.id=m.stock_id ORDER BY m.id DESC LIMIT 30"""),
+        "supply_requests": rows(db, """SELECT r.*, s.name, s.variant FROM supply_requests r
+             JOIN stock s ON s.id=r.stock_id ORDER BY r.id DESC"""),
         "events": rows(db, "SELECT * FROM events ORDER BY day,time,id"),
         "contacts": rows(db, "SELECT * FROM contacts ORDER BY name"),
         "tasks": rows(db, "SELECT * FROM tasks ORDER BY done,day,id"),
@@ -192,12 +199,30 @@ def save_round(db, data):
                    [(round_id, item) for item in items])
 
 
+def add_supply_request(db, data):
+    recipient = required(data["recipient"], 80)
+    note = data["note"].strip()
+    if len(note) > 400:
+        raise ValueError("Die Notiz darf höchstens 400 Zeichen lang sein.")
+    quantity = data["quantity"]
+    if type(quantity) is not int or not 1 <= quantity <= 999:
+        raise ValueError("Bitte eine Menge zwischen 1 und 999 eingeben.")
+    if not db.execute("SELECT id FROM stock WHERE id=?", (data["stock_id"],)).fetchone():
+        raise ValueError("Diese Artikelvariante ist nicht verfügbar.")
+    db.execute("INSERT INTO supply_requests(stock_id,recipient,quantity,note) VALUES (?,?,?,?)",
+               (data["stock_id"], recipient, quantity, note))
+
+
 def run(action, payload):
     data = json.loads(payload)
     try:
         with database(write=action != "state") as db:
             if action == "book":
                 booking(db, data)
+            elif action == "request_add":
+                add_supply_request(db, data)
+            elif action == "request_remove":
+                db.execute("DELETE FROM supply_requests WHERE id=?", (data["id"],))
             elif action == "save" and data["table"] in ("events", "contacts", "tasks"):
                 save_record(db, data["table"], data)
             elif action == "round":

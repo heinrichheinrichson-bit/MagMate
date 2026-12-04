@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private LocalDate selected = LocalDate.now();
     private YearMonth month = YearMonth.from(selected);
     private Booking activeBooking;
+    private String requestPerson = "", requestCategory = "", requestModel = "";
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -73,6 +74,9 @@ public class MainActivity extends Activity {
             data = call("state", args());
             if (saved != null) {
                 screen = saved.getString("screen", screen);
+                requestPerson = saved.getString("requestPerson", "");
+                requestCategory = saved.getString("requestCategory", "");
+                requestModel = saved.getString("requestModel", "");
                 selected = LocalDate.parse(saved.getString("selected", selected.toString()));
                 month = YearMonth.from(selected);
             }
@@ -89,6 +93,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putString("screen", screen);
+        state.putString("requestPerson", requestPerson);
+        state.putString("requestCategory", requestCategory);
+        state.putString("requestModel", requestModel);
         state.putString("selected", selected.toString());
         if (activeBooking != null) {
             state.putString("booking", activeBooking.mode);
@@ -265,6 +272,8 @@ public class MainActivity extends Activity {
             case "Kalender": calendar(); break;
             case "Arbeit": work(); break;
             case "Mehr": more(); break;
+            case "Besorgungsliste": requestList(); break;
+            case "Schnellerfassung": requestEntry(); break;
             case "Kontakte": contacts(); break;
             case "Arbeitsplätze": profiles(); break;
             default: home();
@@ -308,6 +317,7 @@ public class MainActivity extends Activity {
         add(hero, text("Bestände buchen und Aufgaben direkt vor Ort erledigen.", 16, 0xffd3eae3, false), 15);
         bookingButtons(hero, 0, true);
         add(body, hero, 14);
+        add(body, button("Besorgungsliste", GREEN, WHITE, () -> go("Besorgungsliste")), 14);
 
         LinearLayout stats = row();
         flex(stats, metric(list("stock").size(), "Varianten", () -> go("Lager")), 7);
@@ -861,8 +871,132 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void requestList() {
+        header("Besorgungsliste", "Anfragen auf diesem Smartphone");
+        add(body, button("Anfragen erfassen", GREEN, WHITE, () -> go("Schnellerfassung")), 12);
+        List<JSONObject> requests = list("supply_requests");
+        if (requests.isEmpty()) note(body, "Noch keine Anfragen erfasst.");
+        for (JSONObject request : requests) {
+            LinearLayout panel = card();
+            add(panel, text(request.optString("recipient"), 15, GREEN, true), 3);
+            add(panel, text(request.optInt("quantity") + " × " + variant(request), 18, INK, true), 5);
+            String memo = request.optString("note");
+            if (!memo.isEmpty()) note(panel, memo);
+            add(panel, button("Entfernen", WHITE, GREEN, () -> new AlertDialog.Builder(this)
+                .setTitle("Anfrage entfernen?")
+                .setMessage(variant(request) + " · " + request.optString("recipient"))
+                .setNegativeButton("Abbrechen", null)
+                .setPositiveButton("Entfernen", (dialog, which) -> update("request_remove",
+                    args("id", request.optInt("id")), "Anfrage entfernt."))
+                .show()), 0);
+            add(body, panel, 8);
+        }
+    }
+
+    private void requestEntry() {
+        header("Schnellerfassung", "Besorgungsliste");
+        if (requestPerson.isEmpty()) {
+            LinearLayout panel = card();
+            EditText person = field(panel, "Name oder Kürzel", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+            person.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+            add(panel, button("Weiter", GREEN, WHITE, () -> {
+                String entry = value(person).trim();
+                if (entry.isEmpty()) {
+                    person.setError("Bitte Name oder Kürzel eingeben.");
+                    return;
+                }
+                requestPerson = entry;
+                render();
+            }), 0);
+            add(body, panel, 10);
+        } else {
+            add(body, text("Für " + requestPerson, 18, INK, true), 6);
+            add(body, button("Person wechseln", WHITE, GREEN, () -> {
+                requestPerson = "";
+                requestCategory = "";
+                requestModel = "";
+                render();
+            }), 12);
+            LinkedHashMap<String, Runnable> choices = new LinkedHashMap<>();
+            for (JSONObject item : list("stock")) {
+                String group = item.optString("category");
+                String model = item.optString("name");
+                if (requestCategory.isEmpty()) {
+                    choices.putIfAbsent(group, () -> { requestCategory = group; render(); });
+                } else if (group.equals(requestCategory) && requestModel.isEmpty()) {
+                    choices.putIfAbsent(model, () -> { requestModel = model; render(); });
+                } else if (group.equals(requestCategory) && model.equals(requestModel)) {
+                    choices.putIfAbsent(item.optString("variant"), () -> confirmRequest(item));
+                }
+            }
+            String step = requestCategory.isEmpty() ? "Kategorie wählen" :
+                requestModel.isEmpty() ? requestCategory + " · Modell wählen" : requestModel + " · Größe oder Ausführung";
+            add(body, text(step, 20, INK, true), 10);
+            if (choices.isEmpty()) note(body, "Keine passenden Artikel vorhanden.");
+            for (String label : choices.keySet()) {
+                TextView tile = button(label, WHITE, GREEN, choices.get(label));
+                tile.setMinHeight(dp(60));
+                add(body, tile, 8);
+            }
+            if (!requestCategory.isEmpty()) add(body, button("Zurück", WHITE, GREEN, this::requestStepBack), 8);
+        }
+        add(body, button("Zur Besorgungsliste", WHITE, GREEN, () -> go("Besorgungsliste")), 0);
+    }
+
+    private void requestStepBack() {
+        if (!requestModel.isEmpty()) requestModel = "";
+        else if (!requestCategory.isEmpty()) requestCategory = "";
+        else { go("Besorgungsliste"); return; }
+        render();
+    }
+
+    private void confirmRequest(JSONObject item) {
+        LinearLayout form = card();
+        EditText quantity = field(form, "Menge", "1", InputType.TYPE_CLASS_NUMBER);
+        quantity.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(3)});
+        LinearLayout controls = row();
+        flex(controls, button("− 1", WHITE, GREEN, () -> adjustQuantity(quantity, -1)), 6);
+        flex(controls, button("+ 1", WHITE, GREEN, () -> adjustQuantity(quantity, 1)), 0);
+        add(form, controls, 8);
+        EditText memo = field(form, "Notiz (optional)", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        memo.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(400)});
+        ScrollView container = new ScrollView(this);
+        container.addView(form);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(variant(item)).setView(container)
+            .setNegativeButton("Zurück", null).setPositiveButton("Hinzufügen", null).create();
+        dialog.show();
+        dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            try {
+                int count = quantityValue(quantity);
+                if (count < 1) {
+                    quantity.setError("Bitte eine Menge zwischen 1 und 999 eingeben.");
+                    return;
+                }
+                data = call("request_add", args("recipient", requestPerson, "stock_id", item.optInt("id"),
+                                               "quantity", count, "note", value(memo)));
+                dialog.dismiss();
+                requestCategory = "";
+                requestModel = "";
+                render();
+                toast("Zur Besorgungsliste hinzugefügt.");
+            } catch (RuntimeException error) { toast(error.getMessage()); }
+        });
+    }
+
+    private static int quantityValue(EditText quantity) {
+        try { return Integer.parseInt(value(quantity)); }
+        catch (NumberFormatException ignored) { return 0; }
+    }
+
+    private void adjustQuantity(EditText quantity, int delta) {
+        quantity.setText(Integer.toString(Math.max(1, Math.min(999, quantityValue(quantity) + delta))));
+    }
+
     private void more() {
         header("Mehr", "Kontakte, Arbeitsplätze und geplante Module");
+        add(body, button("Besorgungsliste", WHITE, GREEN, () -> go("Besorgungsliste")), 8);
         add(body, button("Kontaktbuch", WHITE, GREEN, () -> go("Kontakte")), 8);
         add(body, button("Arbeitsplatzprofile", WHITE, GREEN, () -> go("Arbeitsplätze")), 8);
         add(body, button("QR-Testetiketten drucken", WHITE, GREEN, this::printCodes), 14);
@@ -901,7 +1035,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (screen.equals("Kontakte") || screen.equals("Arbeitsplätze")) go("Mehr");
+        if (screen.equals("Schnellerfassung")) requestStepBack();
+        else if (screen.equals("Kontakte") || screen.equals("Arbeitsplätze")) go("Mehr");
         else if (!screen.equals("Übersicht")) go("Übersicht");
         else super.onBackPressed();
     }

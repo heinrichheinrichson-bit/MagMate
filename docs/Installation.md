@@ -1,12 +1,18 @@
-# MagMate für Android 1.1
+# MagMate für Android 1.2
 
 MagMate ist eine native Android-Demo für das Galaxy S22 und andere Geräte ab Android 11. Eine vorhandene MagMate-Testversion kannst du direkt aktualisieren. Die gespeicherten Daten bleiben erhalten. Python und SQLite sind in der App enthalten. Die App speichert alles auf dem Handy und kann im Flugmodus verwendet werden.
 
 ## Auf dem Galaxy S22 installieren
 
-1. **MagMate-S22.apk** herunterladen oder per USB ins Verzeichnis **Download** auf dem Handy kopieren.
+1. **MagMate-S22-1.2.apk** herunterladen oder per USB ins Verzeichnis **Download** auf dem Handy kopieren.
 2. In **Eigene Dateien → Downloads** auf die APK tippen. Falls Android nachfragt, die Installation für **Eigene Dateien** erlauben und bestätigen. Hinweise zu Samsungs **Automatischer Sperre** stehen in der Gerätehilfe. [Samsung-Installationshilfe](https://www.samsung.com/us/support/troubleshoot/TSG10001914/)
 3. **MagMate** über das App-Symbol öffnen. Beim ersten Einsatz von **QR-Kamera öffnen** den Kamerazugriff zulassen.
+
+## Besorgungsliste
+
+Öffne **Übersicht → Besorgungsliste → Anfragen erfassen**. Gib Name oder Kürzel ein und tippe beispielsweise **Hosen → Arbeitshose → 52**. Prüfe die Menge, ergänze bei Bedarf eine Notiz und tippe **Hinzufügen**. Für weitere Artikel bleibt die Person ausgewählt. **Person wechseln** beginnt eine Erfassung für jemand anderen.
+
+Unter **Zur Besorgungsliste** siehst du die gespeicherten Anfragen und kannst sie bei Bedarf entfernen. Die Erfassung lässt den Lagerbestand unverändert und funktioniert offline. Die Android-Anfragen liegen lokal auf dem Handy, getrennt von Windows.
 
 ## Kurzer Test
 
@@ -17,7 +23,7 @@ MagMate ist eine native Android-Demo für das Galaxy S22 und andere Geräte ab A
 - **Kalender** und **Mehr → Kontaktbuch** unterstützen Anlegen, Bearbeiten und Löschen. **Arbeit** enthält Rundgänge mit Checklisten und die Arbeitsplanung mit einmaligen oder wiederkehrenden Aufgaben.
 - **Mehr → Arbeitsplatzprofile** zeigt fiktive Beispiele für Ausgabe und Tragepflicht. Sie enthalten keine verbindlichen PSA-Vorgaben. Alle Kontakte und Lagerdaten sind Demodaten.
 
-Die App legt beim ersten Start eine eigene SQLite-Datenbank an. Sie übernimmt keine Daten einer anderen MagMate-Version. Beim Deinstallieren oder Löschen der App-Daten wird dieser lokale Datenstand gelöscht.
+Die App legt beim ersten Start eine eigene SQLite-Datenbank an. Ein Update der Android-App übernimmt deren bisherigen Datenstand. Windows verwendet eine eigene Datenbank. Beim Deinstallieren oder Löschen der App-Daten wird dieser lokale Datenstand gelöscht.
 
 ## Bestandsanzeige
 
@@ -29,3 +35,5 @@ Die ausgelieferte APK wurde unter Android 16 im Emulator installiert und gestart
 
 
 Für Version 1.1 wurde das Update über Version 1.0 im Emulator geprüft. Der Datenstand blieb erhalten. Für den Sicherheitsschuh in Größe 44 wurde der Hinweis oberhalb, genau auf und unter dem Meldebestand geprüft.
+
+Für Version 1.2 wurden Installation über Version 1.1, Schnellerfassung, Mengenwahl, Neustart und Entfernen einer Anfrage im Emulator geprüft. Die Lagerbestände blieben bei der Anfrage unverändert.
