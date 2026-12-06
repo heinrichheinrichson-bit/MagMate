@@ -3,8 +3,8 @@ import tkinter as tk
 from tkinter import font, ttk
 
 
-PAPER, BACK, DARK = "#ffffff", "#f3f6f4", "#102e2a"
-EDGE, INK, SOFT, SELECTED, GREEN = "#dce5df", "#182723", "#526760", "#e2f2e9", "#146250"
+PAPER, BACK, DARK = "#182723", "#101c19", "#102e2a"
+EDGE, INK, SOFT, SELECTED, GREEN = "#354640", "#e4f0e9", "#adc0b7", "#25473b", "#a2e3ca"
 
 
 def rounded(canvas, x, y, width, height, radius, **options):
@@ -50,14 +50,15 @@ class StockTable(tk.Frame):
         style = ttk.Style(self)
         style.layout("StockDesign.Vertical.TScrollbar", [("Vertical.Scrollbar.trough", {
             "sticky":"ns", "children":[("Vertical.Scrollbar.thumb", {"sticky":"nswe","expand":"1"})]})])
-        style.configure("StockDesign.Vertical.TScrollbar", background="#bdd0c5", troughcolor=BACK,
-                        bordercolor=BACK, lightcolor="#bdd0c5", darkcolor="#bdd0c5", width=8)
+        style.configure("StockDesign.Vertical.TScrollbar", background="#526961", troughcolor=BACK,
+                        bordercolor=BACK, lightcolor="#526961", darkcolor="#526961", width=8)
         scroll = ttk.Scrollbar(row, orient="vertical", command=self.canvas.yview,
                                style="StockDesign.Vertical.TScrollbar")
         scroll.pack(side="right", fill="y")
         self.canvas.configure(yscrollcommand=scroll.set)
         self.normal = font.Font(self, family="Segoe UI", size=10)
         self.strong = font.Font(self, family="Segoe UI Semibold", size=10)
+        self.link = font.Font(self, family="Segoe UI Semibold", size=10, underline=True)
         self.row_height = self.normal.metrics("linespace") * 2 + 13
         self.labels = {key: title for key, title, _ in columns}
         self.header.bind("<Configure>", lambda _: self.draw_header())
@@ -105,8 +106,8 @@ class StockTable(tk.Frame):
             for column, value in enumerate(values):
                 text = str(value)
                 numeric = column in (3,4)
-                face = self.strong if column in (0,4) else self.normal
-                color = "#80510c" if tag == "low" and column == 5 else GREEN if column == 0 else INK
+                face = self.link if column == 0 else self.strong if column == 4 else self.normal
+                color = "#ffcf78" if tag == "low" and column == 5 else GREEN if column == 0 else INK
                 pos = edges[column+1]-8 if numeric else edges[column]+10
                 width = edges[column+1]-edges[column]-17
                 if column == 2 and " · " in text:

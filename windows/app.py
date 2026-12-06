@@ -15,7 +15,9 @@ from contacts_page import ContactsPage
 from rounds_page import RoundsPage
 from notes_page import NotesPage
 from waste_page import WastePage
-from stock_design import StockTable, Surface, BACK as STOCK_BG, DARK as STOCK_NAV
+from stock_design import (StockTable, Surface, BACK as STOCK_BG, DARK as STOCK_NAV,
+                          PAPER as STOCK_CARD, EDGE as STOCK_BORDER, INK as STOCK_INK,
+                          SOFT as STOCK_MUTED, GREEN as STOCK_MINT)
 from calendar_page import CalendarPage, WEEKDAYS
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
@@ -109,7 +111,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "● Lokal · Windows 1.32", 8, "normal", STOCK_NAV, "#a8c7c3").pack(anchor="w", padx=10, pady=(0, 12))
+        self.text(self.rail, "● Lokal · Windows 1.33", 8, "normal", STOCK_NAV, "#a8c7c3").pack(anchor="w", padx=10, pady=(0, 12))
 
         workspace = self.workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -376,10 +378,10 @@ class MagMate(tk.Tk):
             titlebar.pack(fill="x", pady=(1, 12))
             titles = tk.Frame(titlebar, bg=background)
             titles.pack(side="left")
-            self.text(titles, "Lager", 24, "bold", STOCK_BG).pack(anchor="w")
-            self.text(titles, "Bestand und Lagerorte", 10, bg=STOCK_BG, fg=MUTED).pack(anchor="w", pady=(1, 0))
-            self.button(titlebar, "Neuer Artikel", lambda: self.edit_form("new"), GREEN, WHITE).pack(side="right")
-            self.button(titlebar, "QR-Etiketten", self.print_dialog).pack(side="right", padx=(0, 6))
+            self.text(titles, "Lager", 24, "bold", STOCK_BG, STOCK_INK).pack(anchor="w")
+            self.text(titles, "Bestand und Lagerorte", 10, bg=STOCK_BG, fg=STOCK_MUTED).pack(anchor="w", pady=(1, 0))
+            self.button(titlebar, "Neuer Artikel", lambda: self.edit_form("new"), STOCK_MINT, STOCK_BG).pack(side="right")
+            self.button(titlebar, "QR-Etiketten", self.print_dialog, STOCK_CARD, STOCK_INK).pack(side="right", padx=(0, 6))
         if is_reorder:
             manual = tk.Frame(self.content, bg=background)
             manual.pack(fill="x", pady=(0, 8))
@@ -395,50 +397,64 @@ class MagMate(tk.Tk):
             self.text(bar, "Suchen").pack(side="left", padx=(0, 6))
             search_group = category_group = bar
         else:
+            bar.grid_columnconfigure(0, weight=2, uniform="stock_filters")
+            bar.grid_columnconfigure(1, weight=1, uniform="stock_filters")
             search_group = tk.Frame(bar, bg=background)
-            search_group.pack(side="left")
+            search_group.grid(row=0, column=0, sticky="ew", padx=(0, 10))
             category_group = tk.Frame(bar, bg=background)
-            category_group.pack(side="left", padx=(10, 0))
-            self.text(search_group, "Artikel suchen", 10, "bold", STOCK_BG).pack(anchor="w", pady=(0, 3))
-            self.text(category_group, "Kategorie", 10, "bold", STOCK_BG).pack(anchor="w", pady=(0, 3))
-            self.style.configure("Stock.TCombobox", fieldbackground=WHITE, background="#f5f8f6",
-                                 bordercolor=LINE, arrowcolor=GREEN, padding=(7, 5))
-            self.style.map("Stock.TCombobox", fieldbackground=[("readonly", WHITE)],
-                           foreground=[("readonly", INK)], selectbackground=[("readonly", WHITE)],
-                           selectforeground=[("readonly", INK)])
+            category_group.grid(row=0, column=1, sticky="ew")
+            self.text(search_group, "Artikel suchen", 10, "bold", STOCK_BG, STOCK_INK).pack(anchor="w", pady=(0, 4))
+            self.text(category_group, "Kategorie", 10, "bold", STOCK_BG, STOCK_INK).pack(anchor="w", pady=(0, 4))
+            search_surface = Surface(search_group, padding=6, radius=8)
+            search_surface.configure(height=38)
+            search_surface.pack(fill="x")
+            search_group = search_surface.inner
+            self.style.configure("Stock.TCombobox", fieldbackground=STOCK_CARD, background=STOCK_CARD,
+                                 bordercolor=STOCK_BORDER, lightcolor=STOCK_BORDER, darkcolor=STOCK_BORDER,
+                                 arrowcolor=STOCK_INK, padding=(7, 7))
+            self.style.map("Stock.TCombobox", fieldbackground=[("readonly", STOCK_CARD)],
+                           foreground=[("readonly", STOCK_INK)], selectbackground=[("readonly", STOCK_CARD)],
+                           selectforeground=[("readonly", STOCK_INK)])
         self.search_box = tk.Entry(search_group, textvariable=self.stock_search, font=("Segoe UI", 11), relief="flat",
-                                   highlightthickness=1, highlightbackground=LINE, highlightcolor=GREEN)
-        if not is_reorder:
-            self.search_box.configure(width=25)
-        self.search_box.pack(side="left", fill="x", expand=True, ipady=5)
+            highlightthickness=1 if is_reorder else 0, highlightbackground=LINE, highlightcolor=GREEN,
+            bg=WHITE if is_reorder else STOCK_CARD, fg=INK if is_reorder else STOCK_INK,
+            insertbackground=INK if is_reorder else STOCK_INK)
+        if is_reorder:
+            self.search_box.pack(side="left", fill="x", expand=True, ipady=5)
+        else:
+            self.search_box.pack(fill="both", expand=True, padx=4)
         self.categories = ttk.Combobox(category_group, state="readonly", textvariable=self.stock_category,
             values=options, width=20, style="TCombobox" if is_reorder else "Stock.TCombobox")
-        self.categories.pack(side="left", padx=8 if is_reorder else 0)
+        self.categories.pack(side="left", padx=8) if is_reorder else self.categories.pack(fill="x")
         if is_reorder:
             scope = ttk.Combobox(bar, state="readonly", textvariable=self.reorder_filter, width=16,
                                  values=("Alle offenen", "Bestellbedarf", "Ware unterwegs"))
             scope.pack(side="left")
             scope.bind("<<ComboboxSelected>>", lambda _: self.update_stock_table())
         if not is_reorder:
-            extras = tk.Frame(bar, bg=background)
-            extras.pack(side="right", anchor="s")
-            ttk.Checkbutton(extras, text="Archiv anzeigen", variable=self.stock_archive,
+            extras = tk.Frame(self.content, bg=background)
+            extras.pack(side="bottom", fill="x")
+            self.style.configure("Stock.TCheckbutton", background=STOCK_BG, foreground=STOCK_MUTED)
+            self.style.map("Stock.TCheckbutton", background=[("active", STOCK_BG)],
+                           foreground=[("active", STOCK_INK)])
+            ttk.Checkbutton(extras, text="Archiv anzeigen", variable=self.stock_archive, style="Stock.TCheckbutton",
                             command=self.update_stock_table).pack(side="left", padx=(0, 5), pady=4)
             if self.stock_model is not None:
-                self.button(extras, "Alle Modelle", self.clear_model).pack(side="left", padx=(7, 0))
+                self.button(extras, "Alle Modelle", self.clear_model, STOCK_BG, STOCK_MINT).pack(side="left", padx=(7, 0))
             details_button = self.button(extras, "Gesamtübersicht" if self.stock_details else "Artikeldetails",
-                                         self.toggle_stock_details, BG, GREEN)
+                                         self.toggle_stock_details, STOCK_BG, STOCK_MINT)
             details_button.configure(pady=4, padx=5)
             details_button.pack(side="right")
         self.search_box.bind("<KeyRelease>", lambda _: self.update_stock_table())
         self.categories.bind("<<ComboboxSelected>>", lambda _: self.update_stock_table())
         if not is_reorder:
+            booking_surface = Surface(self.content, padding=7)
+            booking_surface.configure(height=80)
+            booking_surface.pack(side="bottom", fill="x", pady=(10, 5))
+            self.stock_action_bar = booking_surface.inner
             _, surface = self.stock_surface(self.content)
-            content = tk.Frame(surface, bg=WHITE)
-            self.stock_action_bar = tk.Frame(surface, bg=WHITE)
-            self.stock_action_bar.pack(side="bottom", fill="x")
-            tk.Frame(surface, bg=LINE, height=1).pack(side="bottom", fill="x")
-            shell = tk.Frame(content, bg=WHITE)
+            content = tk.Frame(surface, bg=STOCK_CARD)
+            shell = tk.Frame(content, bg=STOCK_CARD)
         else:
             content = tk.Frame(self.content, bg=background)
             shell = self.card(content)
@@ -483,9 +499,9 @@ class MagMate(tk.Tk):
         self.stock_count = tk.StringVar()
         statusbar = tk.Frame(self.content, bg=background)
         statusbar.pack(fill="x", pady=(5, 0))
-        tk.Label(statusbar, textvariable=self.stock_count, bg=background, fg=MUTED, font=("Segoe UI", 9)).pack(side="left")
+        tk.Label(statusbar, textvariable=self.stock_count, bg=background, fg=MUTED if is_reorder else STOCK_MUTED, font=("Segoe UI", 9)).pack(side="left")
         if not is_reorder:
-            tk.Label(statusbar, textvariable=self.notice, bg=background, fg=GREEN,
+            tk.Label(statusbar, textvariable=self.notice, bg=background, fg=STOCK_MINT,
                      font=("Segoe UI", 9)).pack(side="right")
         self.update_stock_table()
 
@@ -618,27 +634,27 @@ class MagMate(tk.Tk):
         bar = self.stock_action_bar
         for child in bar.winfo_children():
             child.destroy()
-        summary = tk.Frame(bar, bg=WHITE)
+        summary = tk.Frame(bar, bg=STOCK_CARD)
         summary.pack(side="left", padx=(10, 15), pady=9)
         if item is None:
-            self.text(summary, "Kein passender Artikel ausgewählt.", bg=WHITE, fg=MUTED).pack(anchor="w")
+            self.text(summary, "Kein passender Artikel ausgewählt.", bg=STOCK_CARD, fg=STOCK_MUTED).pack(anchor="w")
             return
-        self.text(summary, f'{item["name"]} · {item["label"]}', 12, "bold", WHITE,
+        self.text(summary, f'{item["name"]} · {item["label"]}', 12, "bold", STOCK_CARD, STOCK_INK,
                   wraplength=310).pack(anchor="w")
         place = next((p for p in self.store.locations(item["id"]) if p["id"] == place_id), None)
         caption = f'{self.place_display(place)} · {place["quantity"]} hier' if place else "Noch kein Lagerort zugeordnet"
-        self.text(summary, caption, 10, bg=WHITE, fg=MUTED, wraplength=310).pack(anchor="w")
-        actions = tk.Frame(bar, bg=WHITE)
-        actions.pack(side="left", padx=(0, 8), pady=6)
+        self.text(summary, caption, 10, bg=STOCK_CARD, fg=STOCK_MUTED, wraplength=310).pack(anchor="w")
+        actions = tk.Frame(bar, bg=STOCK_CARD)
+        actions.pack(side="right", padx=(0, 10), pady=6)
         if item["archived"]:
-            self.text(actions, "Archiviert", bg=WHITE, fg=MUTED).pack()
+            self.text(actions, "Archiviert", bg=STOCK_CARD, fg=STOCK_MUTED).pack()
             return
         take = self.button(actions, "Entnahme", lambda: self.booking(item, "Entnahme", fixed_place=place_id),
-                           GREEN, WHITE)
+                           STOCK_MINT, STOCK_BG)
         take.pack(side="left", padx=(0, 5))
         if not place or not place["quantity"]:
             take.configure(state="disabled")
-        self.button(actions, "Zugang", lambda: self.booking(item, "Zugang", fixed_place=place_id)).pack(side="left")
+        self.button(actions, "Zugang", lambda: self.booking(item, "Zugang", fixed_place=place_id), STOCK_CARD, STOCK_INK).pack(side="left")
 
     def stock_selection(self, _=None):
         selection = self.stock_tree.selection()
