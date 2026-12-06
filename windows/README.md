@@ -1,6 +1,6 @@
-# MagMate für Windows 1.35
+# MagMate für Windows 1.36
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.35.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.36.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Darstellung
 
@@ -8,9 +8,9 @@ Unter **Einstellungen** wechselst du zwischen **Hell** und **Dunkel**. Die Auswa
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.35.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.36.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.35 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.36 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -58,7 +58,7 @@ Unter **Standortbehälter** grenzt der Filter **Abfallart** die Liste ein. Ein K
 
 ## Kalender
 
-Öffne **Kalender** in der Seitenleiste und wähle einen Tag. Tage mit Terminen sind markiert. Mit den Pfeilen wechselst du den Monat, mit **Heute** springst du zum aktuellen Tag.
+Wechsle oben zwischen **Monat**, **Woche** und **Tag**. Die Auswahl des Tages bleibt dabei erhalten. Vorwärts und zurück springen jeweils um den gewählten Zeitraum. **Heute** setzt die Auswahl auf den aktuellen Tag. Wochenenden und das heutige Datum sind separat markiert. Die Woche hat ein Uhrzeitraster und eine Zeile für ganztägige Termine. Abholungen sind als solche gekennzeichnet.
 
 Über **Neuer Termin** trägst du Titel und Datum ein. Uhrzeit und Notiz sind optional. Ohne Uhrzeit gilt der Termin als ganztägig. Wähle einen Termin in der Tagesliste, um ihn zu bearbeiten oder nach Rückfrage zu löschen. Termine werden lokal in der Windows-Datenbank gespeichert und sind in der Datensicherung enthalten.
 
@@ -86,7 +86,7 @@ Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei B
 
 Klicke eine Spaltenüberschrift zum Sortieren an. Die ausgewählte Lagerortzeile zeigt unten Lagerort und Menge. **Entnahme** und **Zugang** öffnen dort die Buchung für diesen Platz. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
 
-Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.35.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
+Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.36.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
 
 - **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
 - **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.
