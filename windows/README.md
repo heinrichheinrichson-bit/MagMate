@@ -1,6 +1,6 @@
-# MagMate für Windows 1.34
+# MagMate für Windows 1.35
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.34.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.35.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Darstellung
 
@@ -8,9 +8,9 @@ Unter **Einstellungen** wechselst du zwischen **Hell** und **Dunkel**. Die Auswa
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.34.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.35.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.34 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.35 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -86,7 +86,7 @@ Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei B
 
 Klicke eine Spaltenüberschrift zum Sortieren an. Die ausgewählte Lagerortzeile zeigt unten Lagerort und Menge. **Entnahme** und **Zugang** öffnen dort die Buchung für diesen Platz. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
 
-Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.34.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
+Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.35.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
 
 - **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
 - **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.
@@ -126,7 +126,7 @@ Wurde seit dem Laden am selben Platz eine der gezählten Varianten bewegt, läss
 
 ## Bestellungen und Wareneingänge
 
-1. Unter **Nachschub** zeigt MagMate den Gesamtbestand, die Menge **Unterwegs** und den zusätzlichen Vorschlag unter **Bestellen**. Sinkt der Gesamtbestand einschließlich offener Mengen auf oder unter den Wert bei **Nachbestellen ab**, schlägt MagMate die Differenz zum Auffüllziel vor.
+1. Unter **Nachschub** zeigt MagMate **Auf Lager**, **Bestellt, noch offen** und den **Bestellvorschlag**. Sinkt der Gesamtbestand einschließlich offener Mengen auf oder unter den Wert bei **Nachbestellen ab**, schlägt MagMate die Differenz zum Auffüllziel vor.
 2. Sobald eine Bestellung aufgegeben wurde, die Variante markieren und **Bestellposition erfassen** wählen. Lieferant, Menge und optional eine Bestellreferenz eingeben. Jede Position gehört zu einer Artikelvariante. Mehrere Positionen derselben Bestellung können dieselbe Referenz verwenden.
 3. Unter **Bestellungen** die Position auswählen und **Wareneingang buchen** öffnen. Zielplatz im Hauptlager und tatsächlich gelieferte Menge eingeben. Eine Teillieferung erhöht den Bestand nur um die erhaltene Menge. Der Rest bleibt unterwegs.
 4. Haben mehrere offene Positionen denselben Lieferanten und dieselbe Bestellreferenz, erscheint **Lieferung buchen**. Trage die tatsächlich gelieferten Mengen und bei Bedarf unterschiedliche Zielplätze ein. Leere Felder bleiben offen.
@@ -140,7 +140,7 @@ Die Liste zeigt Bestelldatum, Artikel, Lieferant, Referenz, bestellte und noch o
 
 Beim Erfassen einer Einzel- oder Sammelbestellung ist heute vorausgefüllt. Wenn du eine frühere Bestellung nachträgst, kannst du das tatsächliche Bestelldatum eintragen.
 
-Im **Nachschub** kannst du nach Bestellbedarf oder Ware unterwegs filtern und die Spalten sortieren. **Vorschlag** ist die zusätzlich empfohlene Bestellmenge. **Unterwegs** ist die noch offene Menge aus bereits erfassten Bestellungen.
+Im **Nachschub** kannst du nach Bestellbedarf oder Ware unterwegs filtern und die Spalten sortieren. **Auf Lager** zeigt den Bestand an allen Lagerorten. **Bestellt, noch offen** ist die noch nicht gelieferte Menge. **Bestellvorschlag** ist die zusätzlich empfohlene Bestellmenge.
 
 ## Bestellungen per Freitext
 

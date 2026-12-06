@@ -105,7 +105,7 @@ class MagMate(tk.Tk):
         settings = self.nav_button(footer, "Einstellungen")
         self.nav["Einstellungen"] = settings
         self.button(footer, "Datenbank sichern", self.backup, bg=RAIL_ACTIVE, fg=RAIL_TEXT).pack(fill="x", padx=12, pady=(4, 6))
-        self.text(footer, "● Lokal · Windows 1.34", 8, "normal", RAIL, "#a8c7c3").pack(anchor="w", padx=10, pady=(0, 9))
+        self.text(footer, "● Lokal · Windows 1.35", 8, "normal", RAIL, "#a8c7c3").pack(anchor="w", padx=10, pady=(0, 9))
 
         workspace = self.workspace = tk.Frame(self, bg=theme.background)
         workspace.pack(fill="both", expand=True)
@@ -542,15 +542,28 @@ class MagMate(tk.Tk):
         content.grid_rowconfigure(0, weight=1)
         shell.grid(row=0, column=0, sticky="nsew")
         if is_reorder:
-            columns = [("article","Artikel / Variante",128), ("qty","Gesamt",66),
-                       ("ordered","Unterwegs",90), ("action","Vorschlag",88)]
+            columns = [("article","Artikel / Variante",125), ("qty","Auf Lager",77),
+                       ("ordered","Bestellt, noch offen",128), ("action","Bestellvorschlag",112)]
         else:
             columns = [("article","Artikel",140), ("category","Kategorie",83),
                        ("location","Lagerort",160), ("local","Menge hier",82), ("total","Gesamt",65), ("status","Status",82)]
         if is_reorder:
             table = self.make_table(shell, columns, (), on_open=self.show_stock)
             self.reorder_columns = columns
-            for key, _, _ in columns:
+            header_font = font.Font(self, family="Segoe UI Semibold", size=10)
+            horizontal = ttk.Scrollbar(table, orient="horizontal", command=table.tree.xview)
+            horizontal.grid(row=1, column=0, sticky="ew")
+
+            def scroll_reorder(first, last):
+                horizontal.set(first, last)
+                if float(first) <= 0 and float(last) >= 1:
+                    horizontal.grid_remove()
+                else:
+                    horizontal.grid()
+            table.tree.configure(xscrollcommand=scroll_reorder)
+            for key, title, width in columns:
+                minimum = max(width, header_font.measure(title + " ▼") + 16)
+                table.tree.column(key, minwidth=minimum, width=minimum)
                 table.tree.heading(key, command=lambda field=key: self.sort_reorder(field))
             table.pack(fill="both", expand=True, padx=1, pady=1)
             self.stock_tree = table.tree
