@@ -1,12 +1,12 @@
-# MagMate für Windows 1.27
+# MagMate für Windows 1.28
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.27.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.28.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.27.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.28.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.27 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.28 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -50,6 +50,8 @@ Die **Übersicht** der zentralen Müllinsel zeigt die nächsten Abholungen inner
 
 Unter **Neuer Behälter** wählst du die Abfallart und einen bestehenden Raum oder Standort. Der Behälter ist sofort auch im Rundgang sichtbar. Eine über den Rundgang gemeldete **Leerung nötig** erscheint als offene Maßnahme beim Behälter. Vorhandene Behälter mit einem Namen, der einer Abfallart entspricht, erscheinen direkt in der Übersicht.
 
+Unter **Standortbehälter** grenzt der Filter **Abfallart** die Liste ein. Ein Klick auf eine Spaltenüberschrift sortiert nach Standort, Behältername, Abfallart oder Status. Ein zweiter Klick kehrt die Reihenfolge um.
+
 ## Kalender
 
 Öffne **Kalender** in der Seitenleiste und wähle einen Tag. Tage mit Terminen sind markiert. Mit den Pfeilen wechselst du den Monat, mit **Heute** springst du zum aktuellen Tag.
@@ -80,7 +82,7 @@ Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei B
 
 Klicke eine Spaltenüberschrift zum Sortieren an. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
 
-Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.27.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
+Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.28.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
 
 - **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
 - **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.

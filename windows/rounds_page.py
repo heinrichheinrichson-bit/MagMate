@@ -14,6 +14,8 @@ class RoundsPage:
         self.view = "Heute"
         self.last_quick = None
         self.measure_id = None
+        self.waste_filter = tk.StringVar(value="")
+        self.waste_sort = ("place", False)
         self.room_scroll = {}
         self.monday = date.today() - timedelta(days=date.today().weekday())
         self.room_id = None
@@ -396,13 +398,27 @@ class RoundsPage:
         rows = {str(p["id"]): p for p in self.store.points() if p["waste_type_id"] is not None}
         types = {row["id"]: row["name"] for row in self.store.waste_types()}
         measures = {row["point_id"]: row for row in self.store.measures()}
+        filters = tk.Frame(app.content, bg=app.content.cget("bg"))
+        filters.pack(fill="x", pady=(0, 8))
+        app.text(filters, "Abfallart").pack(side="left", padx=(0, 6))
+        all_label = "Alle Abfallarten"
+        choices = {all_label: None}
+        for type_id, name in types.items():
+            label = name
+            if label == all_label:
+                label += " (Filter)"
+                while label in types.values():
+                    label += " (Filter)"
+            choices[label] = type_id
+        filter_id = next((name for name, key in choices.items() if str(key) == self.waste_filter.get()), all_label)
+        selector = ttk.Combobox(filters, values=list(choices), state="readonly", width=25)
+        selector.set(filter_id)
+        selector.pack(side="left")
         footer = tk.Frame(app.content, bg=app.content.cget("bg"))
         footer.pack(side="bottom", fill="x", pady=(7, 0))
-        table = app.make_table(app.content, [("place","Raum / Standort",170), ("name","Behälter",145),
-            ("type","Abfallart",105), ("status","Status",104)], [(key, (
-            f'{p["hall"]} · {p["room"]}', p["name"], types[p["waste_type_id"]],
-            measures[p["id"]]["result"] if p["id"] in measures else "Aktiv" if p["active"] else "Deaktiviert"),
-            "low" if p["id"] in measures else "") for key,p in rows.items()],
+        columns = [("place","Raum / Standort",170), ("name","Behälter",145),
+                   ("type","Abfallart",105), ("status","Status",104)]
+        table = app.make_table(app.content, columns, (),
             on_open=lambda key: self.edit_point(rows[str(key)], waste=True))
         table.pack(fill="both", expand=True)
         def selected(_=None):
@@ -410,19 +426,51 @@ class RoundsPage:
                 child.destroy()
             keys = table.tree.selection()
             if not keys:
-                app.text(footer, "Lege einen Behälter an oder wähle eine Abfallart im Rundgang.").pack(side="left")
+                message = ("Keine Behälter für diese Abfallart." if rows else
+                           "Lege einen Behälter an oder wähle eine Abfallart im Rundgang.")
+                app.text(footer, message).pack(side="left")
                 return
             row = rows[keys[0]]
+            self.point_id = row["id"]
             app.button(footer, "Bearbeiten", lambda: self.edit_point(row, waste=True)).pack(side="left")
             app.button(footer, "Löschen", lambda: self.delete(row, room=False)).pack(side="left", padx=4)
             if row["id"] in measures:
                 app.button(footer, "Maßnahme öffnen",
                            lambda: self.open_measures(measures[row["id"]]["id"])).pack(side="right")
-        if rows:
-            key = str(self.point_id)
-            table.tree.selection_set(key if key in rows else next(iter(rows)))
+        def refill(_=None):
+            type_id = choices[selector.get()]
+            self.waste_filter.set(str(type_id))
+            column, descending = self.waste_sort
+            index = next(i for i, (key, _, _) in enumerate(columns) if key == column)
+            records = []
+            for key, point in rows.items():
+                if type_id is not None and point["waste_type_id"] != type_id:
+                    continue
+                measure = measures.get(point["id"])
+                status = measure["result"] if measure else "Aktiv" if point["active"] else "Deaktiviert"
+                records.append((key, (f'{point["hall"]} · {point["room"]}', point["name"],
+                    types[point["waste_type_id"]], status), "low" if measure else ""))
+            records.sort(key=lambda record: record[1][index].casefold(), reverse=descending)
+            app.fill_table(table.tree, records)
+            for field, title, _ in columns:
+                arrow = (" ▼" if descending else " ▲") if field == column else ""
+                table.tree.heading(field, text=title + arrow)
+            keys = table.tree.get_children()
+            if keys:
+                key = str(self.point_id)
+                table.tree.selection_set(key if key in keys else keys[0])
+            selected()
+
+        def sort(field):
+            previous, descending = self.waste_sort
+            self.waste_sort = (field, not descending if field == previous else False)
+            refill()
+
+        for field, _, _ in columns:
+            table.tree.heading(field, command=lambda key=field: sort(key))
+        selector.bind("<<ComboboxSelected>>", refill)
         table.tree.bind("<<TreeviewSelect>>", selected)
-        selected()
+        refill()
 
     def waste_types(self):
         app = self.app
