@@ -147,8 +147,11 @@ class RoundsStore:
 
     def measures(self):
         with self.store.connect() as db:
-            return list(db.execute("""SELECT f.id,f.point_id,l.checked_on,l.place_label,l.point_label,l.result,l.note
-                FROM round_followup f JOIN round_log l ON l.id=f.log_id WHERE f.closed_on IS NULL ORDER BY f.id"""))
+            return list(db.execute("""SELECT f.id,f.point_id,p.room_id,l.checked_on,
+                r.hall || ' · ' || r.name AS place_label,p.name AS point_label,l.result,l.note
+                FROM round_followup f JOIN round_log l ON l.id=f.log_id
+                JOIN round_point p ON p.id=f.point_id JOIN round_room r ON r.id=p.room_id
+                WHERE f.closed_on IS NULL ORDER BY l.checked_on,f.id"""))
 
     def close_measure(self, key):
         with self.store.connect(write=True) as db:

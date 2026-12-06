@@ -1,12 +1,12 @@
-# MagMate für Windows 1.21
+# MagMate für Windows 1.22
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.21.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.22.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.21.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.22.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.21 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.22 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -20,7 +20,9 @@ Beim ersten Start mit dieser Version erscheinen drei fiktive Musterkontakte mit 
 
 ## Rundgänge
 
-- **Heute** zeigt Räume mit fälligen Punkten dieser Woche. Klicke einen Raum an, um ihn direkt zu öffnen.
+Die **Übersicht** zeigt die drei ältesten offenen Maßnahmen samt Ort und Meldedatum. Ein Klick öffnet den Eintrag. **Alle Maßnahmen** zeigt die vollständige Liste.
+
+- **Heute** zeigt Räume mit fälligen Punkten dieser Woche oder offenen Maßnahmen. Klicke einen Raum an, um ihn direkt zu öffnen.
 - **Wochenplan** zeigt geplante, fällige, überfällige und erledigte Prüftermine der gewählten Woche. Über **Raum öffnen** gelangst du zu allen Kontrollen am Ort.
 - **Räume** zeigt eine sichtbare Liste nach Halle und erlaubt es, Orte anzulegen oder umzubenennen und Kontrollpunkte zu verschieben, zu bearbeiten oder zu deaktivieren. Die Haken bei den Wochentagen bestimmen den Rhythmus. Ohne Haken bleibt ein Punkt für Zusatzkontrollen verfügbar. Deaktivierte Punkte behalten ihren Verlauf.
 - Speichere **In Ordnung** oder eine nötige Maßnahme direkt am Kontrollpunkt. Unter **Mehr …** findest du Notizen, weitere Ergebnisse und die Bearbeitung. Die letzte Schnellkontrolle kannst du im Raum rückgängig machen. Ein planmäßiger Termin kann ausdrücklich als erledigt markiert werden, auch vorzeitig. Eine Zusatzkontrolle lässt den Wochenplan bestehen. Über **Alle in Ordnung** kannst du einen ganzen Raum erfassen. Vorhandene offene Maßnahmen werden dadurch nicht geschlossen.
@@ -58,7 +60,7 @@ Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei B
 
 Klicke eine Spaltenüberschrift zum Sortieren an. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
 
-Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.21.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
+Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.22.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
 
 - **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
 - **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.

@@ -105,7 +105,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.21", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.22", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -196,6 +196,7 @@ class MagMate(tk.Tk):
                      [("Lager öffnen", lambda: self.show("Lager"), False),
                       ("Neuer Artikel", lambda: self.edit_form("new"), True)])
         self.upcoming_events()
+        self.open_round_measures()
 
         stats = tk.Frame(self.content, bg=BG)
         stats.pack(fill="x", pady=(0, 12))
@@ -223,6 +224,23 @@ class MagMate(tk.Tk):
                 for row in reorder], on_open=self.open_stock).pack(fill="both", expand=True, padx=10, pady=(0, 10))
         else:
             self.text(panel, "Derzeit kein zusätzlicher Lieferantennachschub nötig.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=16, pady=8)
+
+    def open_round_measures(self):
+        measures = self.rounds_page.store.measures()
+        if not measures:
+            return
+        panel = self.card(self.content)
+        panel.pack(fill="x", pady=(0, 10))
+        header = tk.Frame(panel, bg=WHITE)
+        header.pack(fill="x", padx=10, pady=(4, 2))
+        self.text(header, f"Offene Maßnahmen ({len(measures)})", 14, "bold", WHITE).pack(side="left")
+        self.button(header, "Alle Maßnahmen", self.rounds_page.open_measures).pack(side="right")
+        for measure in measures[:3]:
+            since = date.fromisoformat(measure["checked_on"]).strftime("%d.%m.")
+            caption = f'{measure["place_label"]} · {measure["point_label"]}: {measure["result"]} · seit {since}'
+            button = self.button(panel, caption, lambda key=measure["id"]: self.rounds_page.open_measures(key))
+            button.configure(anchor="w", justify="left", wraplength=540, pady=3)
+            button.pack(fill="x", padx=8, pady=(0, 2))
 
     def upcoming_events(self):
         today = date.today()
