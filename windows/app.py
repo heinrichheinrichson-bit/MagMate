@@ -104,7 +104,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.18", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.19", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -546,7 +546,7 @@ class MagMate(tk.Tk):
         header = self.text(self.detail, row["name"], 16, "bold", WHITE, wraplength=199)
         header.pack(fill="x", padx=12, pady=(12, 2))
         self.text(self.detail, f'{row["label"]}  ·  {row["category"]}', 10, bg=WHITE, fg=MUTED, wraplength=199).pack(fill="x", padx=12)
-        for title, key in (("Gesamtbestand", "quantity"), ("Meldebestand gesamt", "threshold"), ("Auffüllziel gesamt", "target")):
+        for title, key in (("Gesamtbestand", "quantity"), ("Nachbestellen ab", "threshold"), ("Auffüllziel", "target")):
             line = tk.Frame(self.detail, bg=WHITE)
             line.pack(fill="x", padx=12, pady=(4, 0))
             self.text(line, title, 10, bg=WHITE, fg=MUTED).pack(side="left")
@@ -569,7 +569,7 @@ class MagMate(tk.Tk):
         for place in self.store.locations(row["id"]):
             place_text = f'{self.place_display(place)}  |  {place["quantity"]}'
             if place["threshold"] is not None and place["role"] == "Ausgabeplatz":
-                place_text += f'\nMeldebestand {place["threshold"]} · Ziel {place["target"]}'
+                place_text += f'\nAuffüllen ab {place["threshold"]} · Auffüllziel {place["target"]}'
             self.text(self.detail, place_text, 9, bg=WHITE, fg=MUTED, wraplength=197).pack(anchor="w", padx=12, pady=3)
 
 
@@ -727,7 +727,7 @@ class MagMate(tk.Tk):
                      [("Zum Lieferantennachschub", lambda: self.show("Nachschub"), False)])
         needs = self.store.internal_needs()
         if not needs:
-            self.text(self.content, "Keine Ausgabeplätze am oder unter dem lokalen Meldebestand.",
+            self.text(self.content, "Für keinen Ausgabeplatz wird derzeit Auffüllen vorgeschlagen.",
                       fg=MUTED).pack(anchor="w")
             return
 
@@ -1080,10 +1080,13 @@ class MagMate(tk.Tk):
             chosen = next((name for name, place_id in choices.items() if place_id == preferred), "")
             shelf, _ = self.field(form, "Lagerplatz auswählen oder Namen eingeben",
                                   chosen, options=list(choices), row=row+1)
-        minimum, _ = self.field(form, "Meldebestand gesamt", str(item.get("threshold", 4)), row=row+2, column=0, span=1)
-        target, _ = self.field(form, "Auffüllziel gesamt", str(item.get("target", 12)), row=row+2, column=1, span=1)
+        minimum, _ = self.field(form, "Nachbestellen ab", str(item.get("threshold", 4)), row=row+2, column=0, span=1)
+        target, _ = self.field(form, "Auffüllziel", str(item.get("target", 12)), row=row+2, column=1, span=1)
+        self.text(form, "Für den Bestellvorschlag zählen Lagerbestand und offene Bestellmenge zusammen.",
+                  size=10, fg=MUTED, wraplength=420).grid(
+                      row=(row+3)*2, columnspan=2, sticky="w", pady=(1, 4))
         if not editing:
-            start, _ = self.field(form, "Anfangsbestand je Variante", "0", row=row+3)
+            start, _ = self.field(form, "Anfangsbestand je Variante", "0", row=row+4)
         self.open_dialog(window, focus or variant_entry)
 
     @staticmethod
@@ -1170,13 +1173,13 @@ class MagMate(tk.Tk):
             self.render()
             self.notice.set("Vorrat am Ausgabeplatz gespeichert.")
         window, form = self.dialog("Vorrat am Ausgabeplatz",
-                                   "Leere Grenzwerte schalten den internen Vorschlag für diesen Platz aus.",
+                                   "Für den Vorschlag zählt der Bestand an diesem Platz. Leere Felder schalten den Vorschlag aus.",
                                    "Speichern", save)
         place, selector = self.field(form, "Ausgabeplatz", next(iter(choices)) if len(choices) == 1 else "",
                                      options=list(choices), row=0)
         selector.configure(state="readonly")
-        threshold, first = self.field(form, "Meldebestand am Platz", row=1, column=0, span=1)
-        target, _ = self.field(form, "Auffüllziel am Platz", row=1, column=1, span=1)
+        threshold, first = self.field(form, "Auffüllen ab", row=1, column=0, span=1)
+        target, _ = self.field(form, "Auffüllziel", row=1, column=1, span=1)
         def load(_=None):
             location = current.get(choices.get(place.get()))
             threshold.set("" if location is None or location["threshold"] is None else location["threshold"])

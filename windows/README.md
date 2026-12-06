@@ -1,12 +1,12 @@
-# MagMate für Windows 1.18
+# MagMate für Windows 1.19
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.18.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.19.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.18.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.19.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.18 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.19 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -48,7 +48,7 @@ Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei B
 
 Klicke eine Spaltenüberschrift zum Sortieren an. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
 
-Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.18.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
+Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.19.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
 
 - **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
 - **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.
@@ -88,13 +88,13 @@ Wurde seit dem Laden am selben Platz eine der gezählten Varianten bewegt, läss
 
 ## Bestellungen und Wareneingänge
 
-1. Unter **Nachschub** zeigt MagMate den Gesamtbestand, die Menge **Unterwegs** und den zusätzlichen Vorschlag unter **Bestellen**. Sinkt der Gesamtbestand einschließlich offener Mengen auf oder unter den Meldebestand, schlägt MagMate die Differenz zum Auffüllziel vor.
+1. Unter **Nachschub** zeigt MagMate den Gesamtbestand, die Menge **Unterwegs** und den zusätzlichen Vorschlag unter **Bestellen**. Sinkt der Gesamtbestand einschließlich offener Mengen auf oder unter den Wert bei **Nachbestellen ab**, schlägt MagMate die Differenz zum Auffüllziel vor.
 2. Sobald eine Bestellung aufgegeben wurde, die Variante markieren und **Bestellposition erfassen** wählen. Lieferant, Menge und optional eine Bestellreferenz eingeben. Jede Position gehört zu einer Artikelvariante. Mehrere Positionen derselben Bestellung können dieselbe Referenz verwenden.
 3. Unter **Bestellungen** die Position auswählen und **Wareneingang buchen** öffnen. Zielplatz im Hauptlager und tatsächlich gelieferte Menge eingeben. Eine Teillieferung erhöht den Bestand nur um die erhaltene Menge. Der Rest bleibt unterwegs.
 4. Haben mehrere offene Positionen denselben Lieferanten und dieselbe Bestellreferenz, erscheint **Lieferung buchen**. Trage die tatsächlich gelieferten Mengen und bei Bedarf unterschiedliche Zielplätze ein. Leere Felder bleiben offen.
 5. Falls eine Restmenge ausfällt, **Rest stornieren** wählen. Bereits gebuchte Lieferungen bleiben im Lager. In **Alle Positionen** sind auch gelieferte und stornierte Positionen sichtbar.
 
-Beispiel frische Demo: Der Sicherheitsschuh in Größe 44 startet mit 2 Paar. Bei Meldebestand 4 und Auffüllziel 12 schlägt MagMate 10 Paar vor. Werden 10 bestellt und 2 geliefert, zeigt die App 4 auf Lager und 8 unterwegs. Fallen die 8 aus und werden storniert, erscheinen sie wieder als Vorschlag.
+Beispiel frische Demo: Der Sicherheitsschuh in Größe 44 startet mit 2 Paar. Bei **Nachbestellen ab** 4 und Auffüllziel 12 schlägt MagMate 10 Paar vor. Werden 10 bestellt und 2 geliefert, zeigt die App 4 auf Lager und 8 unterwegs. Fallen die 8 aus und werden storniert, erscheinen sie wieder als Vorschlag.
 
 ## Bestellungen im Überblick
 
@@ -123,12 +123,14 @@ Gib den Lieferanten einmal ein und klicke **Bestellung erfassen**. Ohne eigene R
 Eine frische Installation enthält die **Arbeitsjacke · M** mit **10 Stück im Hauptlager** und **1 Stück am Ausgabeplatz A01 in Halle 2**.
 
 1. **Lagerplätze** öffnen. Dort findest du Platz, Halle und Typ sowie die Artikel vor Ort. Mit **Neuer Lagerplatz** kannst du einen leeren Platz anlegen und sein QR-Etikett als PDF speichern.
-2. Unter **Nachschub → Intern auffüllen** die Arbeitsjacke wählen. Mit Meldebestand 2 und Auffüllziel 4 schlägt MagMate 3 Stück vor.
+2. Unter **Nachschub → Intern auffüllen** die Arbeitsjacke wählen. Mit **Auffüllen ab** 2 und Auffüllziel 4 schlägt MagMate 3 Stück vor.
 3. **Auswahl umbuchen** öffnen und bestätigen. Die Plätze haben danach 7 und 4 Stück. Der Gesamtbestand bleibt bei 11 und der Buchungsverlauf zeigt Quelle und Ziel.
 
 Bei aus Version 1.0 übernommenen Daten kannst du dein eigenes Beispiel anlegen. Erstelle einen Platz vom Typ **Ausgabeplatz**. Wähle im **Lager** eine Artikelvariante und nutze **Umbuchen**. Mit **Vorrat am Ausgabeplatz** stellst du ein, ab wann der Ausgabeplatz Nachschub braucht. Die Grenzwerte gelten für genau diese Variante an diesem Platz.
 
 ## Bestände und Nachschub
+
+Unter **Lager → Artikeldetails → Bearbeiten** stellst du **Nachbestellen ab** und **Auffüllziel** je Variante ein. Für den Bestellvorschlag zählen der Lagerbestand und die noch offenen Bestellmengen. Unter **Vorrat am Ausgabeplatz** stellst du **Auffüllen ab** und **Auffüllziel** je Platz ein. Für den internen Vorschlag zählt der Bestand an diesem Platz.
 
 - **Entnahme**, **Zugang** und **Inventurkorrektur** gelten jeweils für den gewählten Platz. Der Gesamtbestand wird mitgeführt.
 - **Intern auffüllen** zeigt den Bedarf bis zum lokalen Auffüllziel und die dafür verfügbare Menge im Hauptlager. Der Vorschlag wird nach jeder Buchung neu berechnet. Bei mehreren Quellfächern kannst du die Menge in mehreren Schritten umbuchen.

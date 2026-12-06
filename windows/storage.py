@@ -725,7 +725,7 @@ class Store:
         if not threshold.strip() and not target.strip():
             threshold = target = None
         else:
-            threshold, target = self._limits(threshold, target)
+            threshold, target = self._limits(threshold, target, "Auffüllen ab")
         with self.connect(write=True) as db:
             place = db.execute("SELECT role FROM place WHERE id=?", (place_id,)).fetchone()
             row = db.execute("SELECT archived FROM variant WHERE id=?", (row_id,)).fetchone()
@@ -794,10 +794,10 @@ class Store:
             raise ValueError("Diese Variante gibt es in dem Artikel bereits. Du kannst sie im Lager oder Archiv öffnen.") from None
         return ids
 
-    def _limits(self, threshold, target):
-        threshold, target = integer(threshold, "Meldebestand"), integer(target, "Auffüllziel")
+    def _limits(self, threshold, target, label="Nachbestellen ab"):
+        threshold, target = integer(threshold, label), integer(target, "Auffüllziel")
         if target <= threshold:
-            raise ValueError("Das Auffüllziel muss über dem Meldebestand liegen.")
+            raise ValueError(f"Das Auffüllziel muss über dem Wert für „{label}“ liegen.")
         return threshold, target
 
     def edit(self, row_id, name, category, label, threshold, target):
