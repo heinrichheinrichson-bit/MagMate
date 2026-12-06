@@ -13,6 +13,7 @@ from goods_receipt import open_delivery
 from bulk_order import open_bulk_order
 from contacts_page import ContactsPage
 from rounds_page import RoundsPage
+from notes_page import NotesPage
 from calendar_page import CalendarPage, WEEKDAYS
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
@@ -51,6 +52,7 @@ class MagMate(tk.Tk):
         self.calendar_page = CalendarPage(self)
         self.contacts_page = ContactsPage(self)
         self.rounds_page = RoundsPage(self)
+        self.notes_page = NotesPage(self)
         self.pick_list = PickList(self)
         self.inventory_count = InventoryCount(self)
         self.workplace_profiles = WorkplaceProfiles(self)
@@ -104,7 +106,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.25", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.26", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -153,6 +155,8 @@ class MagMate(tk.Tk):
             child.destroy()
         if self.current == "Übersicht":
             self.home()
+        elif self.current == "Notizen & Ideen":
+            self.notes_page.render()
         elif self.current in ("Lager", "Nachschub"):
             self.inventory()
         elif self.current == "Besorgungsliste":
@@ -194,7 +198,8 @@ class MagMate(tk.Tk):
         active = [row for row in self.store.variants() if not row["archived"]]
         reorder = [row for row in active if supplier_need(row)]
         self.heading("Übersicht", datetime.now().strftime("%d.%m.%Y"),
-                     [("Lager öffnen", lambda: self.show("Lager"), False),
+                     [("Notizen & Ideen", lambda: self.show("Notizen & Ideen"), False),
+                      ("Lager öffnen", lambda: self.show("Lager"), False),
                       ("Neuer Artikel", lambda: self.edit_form("new"), True)])
         self.due_rounds()
         self.upcoming_events()

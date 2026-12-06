@@ -109,6 +109,12 @@ CREATE TABLE IF NOT EXISTS supply_ready (
     quantity INTEGER NOT NULL CHECK(quantity > 0),
     PRIMARY KEY(request_id,place_id)
 );
+CREATE TABLE IF NOT EXISTS memo (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS contact (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -481,6 +487,29 @@ class Store:
             if not changed:
                 raise ValueError("Diese Anfrage hat keine offene Menge.")
             db.execute("DELETE FROM supply_plan WHERE request_id=?", (request_id,))
+
+    def notes(self):
+        with self.connect() as db:
+            return list(db.execute("SELECT * FROM memo ORDER BY updated_at DESC,id DESC"))
+
+    def save_note(self, title, body, key=None):
+        title = required(title, "Titel")
+        body = body.strip()
+        if len(body) > 20000:
+            raise ValueError("Die Notiz darf höchstens 20.000 Zeichen lang sein.")
+        stamp = datetime.now().astimezone().isoformat()
+        with self.connect(write=True) as db:
+            if key is None:
+                return db.execute("INSERT INTO memo(title,body,updated_at) VALUES (?,?,?)",
+                                  (title, body, stamp)).lastrowid
+            if not db.execute("UPDATE memo SET title=?,body=?,updated_at=? WHERE id=?",
+                              (title, body, stamp, key)).rowcount:
+                raise ValueError("Dieser Eintrag ist nicht mehr vorhanden.")
+            return key
+
+    def delete_note(self, key):
+        with self.connect(write=True) as db:
+            db.execute("DELETE FROM memo WHERE id=?", (key,))
 
     def contacts(self):
         with self.connect() as db:
