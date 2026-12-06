@@ -1,0 +1,163 @@
+"""Local planning and history for inspection rounds."""
+from datetime import date, timedelta
+
+from storage import required
+
+
+DAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+KINDS = {
+    "Vorrat": ("In Ordnung", "Nachfüllen nötig", "Aufgefüllt"),
+    "Behälter": ("In Ordnung", "Leerung nötig", "Geleert"),
+    "Allgemein": ("In Ordnung", "Maßnahme nötig", "Erledigt"),
+}
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS round_room (
+    id INTEGER PRIMARY KEY, hall TEXT NOT NULL, name TEXT NOT NULL,
+    UNIQUE(hall, name)
+);
+CREATE TABLE IF NOT EXISTS round_point (
+    id INTEGER PRIMARY KEY, room_id INTEGER NOT NULL REFERENCES round_room(id),
+    name TEXT NOT NULL, kind TEXT NOT NULL, weekdays TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1, planned_from TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS round_log (
+    id INTEGER PRIMARY KEY, point_id INTEGER NOT NULL REFERENCES round_point(id),
+    checked_on TEXT NOT NULL, planned_day TEXT, result TEXT NOT NULL, note TEXT NOT NULL,
+    place_label TEXT NOT NULL, point_label TEXT NOT NULL,
+    UNIQUE(point_id, planned_day)
+);
+CREATE TABLE IF NOT EXISTS round_followup (
+    id INTEGER PRIMARY KEY, log_id INTEGER NOT NULL REFERENCES round_log(id),
+    point_id INTEGER NOT NULL REFERENCES round_point(id), closed_on TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS round_one_open_followup ON round_followup(point_id) WHERE closed_on IS NULL;
+"""
+
+
+class RoundsStore:
+    def __init__(self, store):
+        self.store = store
+        with store.connect() as db:
+            db.executescript(SCHEMA)
+
+    def rooms(self):
+        with self.store.connect() as db:
+            return list(db.execute("SELECT * FROM round_room ORDER BY hall,name,id"))
+
+    def points(self):
+        with self.store.connect() as db:
+            return list(db.execute("""SELECT p.*,r.hall,r.name AS room
+                FROM round_point p JOIN round_room r ON r.id=p.room_id
+                ORDER BY r.hall,r.name,p.name,p.id"""))
+
+    def save_room(self, hall, name, key=None):
+        hall, name = required(hall, "Halle / Bereich"), required(name, "Raum / Standort")
+        with self.store.connect(write=True) as db:
+            if key is None:
+                return db.execute("INSERT INTO round_room(hall,name) VALUES (?,?)", (hall, name)).lastrowid
+            db.execute("UPDATE round_room SET hall=?,name=? WHERE id=?", (hall, name, key))
+            return key
+
+    def save_point(self, room_id, name, kind, days, key=None):
+        name = required(name, "Kontrollpunkt")
+        if kind not in KINDS or any(day not in range(7) for day in days):
+            raise ValueError("Bitte einen gültigen Kontrolltyp und Wochentage wählen.")
+        schedule = "".join(str(day) for day in sorted(set(days)))
+        with self.store.connect(write=True) as db:
+            if key is None:
+                return db.execute("""INSERT INTO round_point(room_id,name,kind,weekdays,planned_from)
+                    VALUES (?,?,?,?,?)""", (room_id, name, kind, schedule, date.today().isoformat())).lastrowid
+            db.execute("""UPDATE round_point SET room_id=?,name=?,kind=?,
+                planned_from=CASE WHEN weekdays<>? THEN ? ELSE planned_from END,
+                weekdays=? WHERE id=?""", (room_id, name, kind, schedule, date.today().isoformat(), schedule, key))
+            return key
+
+    def set_active(self, key, active):
+        with self.store.connect(write=True) as db:
+            if active:
+                db.execute("UPDATE round_point SET active=1,planned_from=? WHERE id=?", (date.today().isoformat(), key))
+            else:
+                db.execute("UPDATE round_point SET active=0 WHERE id=?", (key,))
+
+    def schedule(self, monday):
+        last = monday + timedelta(days=6)
+        with self.store.connect() as db:
+            done = {(row["point_id"], row["planned_day"]): row for row in db.execute(
+                "SELECT * FROM round_log WHERE planned_day BETWEEN ? AND ?", (monday.isoformat(), last.isoformat()))}
+        result = []
+        for point in self.points():
+            for offset in range(7):
+                day = monday + timedelta(days=offset)
+                record = done.get((point["id"], day.isoformat()))
+                if record or (point["active"] and str(day.weekday()) in point["weekdays"]
+                              and day.isoformat() >= point["planned_from"]):
+                    result.append((point, day, record))
+        return result
+
+    def check(self, key, result, note, planned=None):
+        with self.store.connect(write=True) as db:
+            self._check(db, key, result, note, planned)
+
+    def check_room_ok(self, room_id, planned):
+        with self.store.connect(write=True) as db:
+            for point in db.execute("SELECT id FROM round_point WHERE room_id=? AND active=1", (room_id,)).fetchall():
+                self._check(db, point["id"], "In Ordnung", "", planned.get(point["id"]))
+
+    def _check(self, db, key, result, note, planned):
+        today = date.today()
+        note = note.strip()
+        if len(note) > 500:
+            raise ValueError("Die Notiz darf höchstens 500 Zeichen lang sein.")
+        point = db.execute("""SELECT p.*,r.hall,r.name AS room FROM round_point p
+            JOIN round_room r ON r.id=p.room_id WHERE p.id=? AND p.active=1""", (key,)).fetchone()
+        if point is None or result not in KINDS[point["kind"]]:
+            raise ValueError("Der Kontrollpunkt oder das Ergebnis ist nicht mehr verfügbar.")
+        if planned and (str(planned.weekday()) not in point["weekdays"] or
+                        planned.isoformat() < point["planned_from"]):
+            raise ValueError("Dieser Prüftermin ist nicht mehr geplant.")
+        row = db.execute("""INSERT OR IGNORE INTO round_log(point_id,checked_on,planned_day,result,note,place_label,point_label)
+            VALUES (?,?,?,?,?,?,?)""", (key, today.isoformat(), planned.isoformat() if planned else None,
+                result, note, f'{point["hall"]} · {point["room"]}', point["name"]))
+        if not row.rowcount:
+            raise ValueError("Dieser Prüftermin ist bereits erledigt.")
+        if result == KINDS[point["kind"]][1]:
+            db.execute("INSERT OR IGNORE INTO round_followup(log_id,point_id) VALUES (?,?)", (row.lastrowid, key))
+        if result == KINDS[point["kind"]][2]:
+            db.execute("UPDATE round_followup SET closed_on=? WHERE point_id=? AND closed_on IS NULL",
+                       (today.isoformat(), key))
+
+    def history(self, room_id=None):
+        with self.store.connect() as db:
+            return list(db.execute("""SELECT l.*,f.id AS measure_id,f.closed_on FROM round_log l JOIN round_point p ON p.id=l.point_id
+                LEFT JOIN round_followup f ON f.log_id=l.id
+                WHERE ? IS NULL OR p.room_id=? ORDER BY l.id DESC""", (room_id, room_id)))
+
+    def measures(self):
+        with self.store.connect() as db:
+            return list(db.execute("""SELECT f.id,l.checked_on,l.place_label,l.point_label,l.result,l.note
+                FROM round_followup f JOIN round_log l ON l.id=f.log_id WHERE f.closed_on IS NULL ORDER BY f.id"""))
+
+    def close_measure(self, key):
+        with self.store.connect(write=True) as db:
+            db.execute("UPDATE round_followup SET closed_on=? WHERE id=? AND closed_on IS NULL",
+                       (date.today().isoformat(), key))
+
+    def load_examples(self):
+        with self.store.connect(write=True) as db:
+            if not db.execute("INSERT OR IGNORE INTO settings VALUES ('rundgaenge-muster-1')").rowcount:
+                raise ValueError("Die Beispiele sind bereits geladen.")
+            examples = []
+            for hall in ("Halle 31", "Halle 34", "Halle 79"):
+                examples.extend((hall, room, "Vorrat", ("Seife", "Waschsand"))
+                                for room in ("Duschräume", "WC"))
+                examples.append((hall, "Müllstandort", "Behälter",
+                                 ("Restmüll", "Papier", "Plastik", "Ölkontaminierter Abfall")))
+            for hall in ("Halle 34", "Halle 79"):
+                examples.append((hall, "Sandstrahlen", "Behälter", ("Sandstrahlstaubfass",)))
+            for hall, room in (("Halle 34", "Prüfen Adjustage"), ("Halle 34", "Adjustage"), ("Halle 31", "Schleifer")):
+                examples.append((hall, room, "Behälter", ("Schleifstaubfass", "Schleifstaubbehälter", "Schleifmittelbehälter")))
+            for hall, room, kind, names in examples:
+                location = db.execute("INSERT INTO round_room(hall,name) VALUES (?,?)", (hall, "Muster · " + room)).lastrowid
+                db.executemany("""INSERT INTO round_point(room_id,name,kind,weekdays,planned_from)
+                    VALUES (?,?,?,?,?)""", ((location, name, kind, "04" if name == "Seife" else "2" if name == "Papier" else "",
+                                              date.today().isoformat()) for name in names))
