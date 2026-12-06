@@ -1,9 +1,9 @@
 @echo off
 setlocal
 set "MAGMATE_DATA_DIR=%LOCALAPPDATA%\MagMate-Demo-1.18"
-if not exist "%~dp0MagMate-Windows-1.23.exe" (
-    echo Lege MagMate-Windows-1.23.exe neben diese Datei.
+if not exist "%~dp0MagMate-Windows-1.24.exe" (
+    echo Lege MagMate-Windows-1.24.exe neben diese Datei.
     pause
     exit /b 1
 )
-start "" "%~dp0MagMate-Windows-1.23.exe"
+start "" "%~dp0MagMate-Windows-1.24.exe"

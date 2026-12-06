@@ -29,6 +29,18 @@ class RoundsPage:
         self.view = "Maßnahmen"
         self.app.show("Rundgänge")
 
+    def open_today(self):
+        self.view = "Heute"
+        self.app.show("Rundgänge")
+
+    def due_rooms(self, pending):
+        counts = {}
+        for point in self.store.points():
+            if point["id"] in pending:
+                room_id = point["room_id"]
+                counts[room_id] = counts.get(room_id, 0) + 1
+        return counts
+
     def render(self):
         app = self.app
         app.heading("Rundgänge", "Kontrollen planen, vor Ort erfassen und Maßnahmen nachhalten.")
@@ -99,11 +111,7 @@ class RoundsPage:
         app = self.app
         pending = self.pending()
         rooms = self.store.rooms()
-        counts = {}
-        for point in self.store.points():
-            if point["id"] in pending:
-                key = point["room_id"]
-                counts[key] = counts.get(key, 0) + 1
+        counts = self.due_rooms(pending)
         measures = self.store.measures()
         open_counts = {}
         for item in measures:

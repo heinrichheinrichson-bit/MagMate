@@ -105,7 +105,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.23", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.24", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -195,6 +195,7 @@ class MagMate(tk.Tk):
         self.heading("Übersicht", datetime.now().strftime("%d.%m.%Y"),
                      [("Lager öffnen", lambda: self.show("Lager"), False),
                       ("Neuer Artikel", lambda: self.edit_form("new"), True)])
+        self.due_rounds()
         self.upcoming_events()
         self.open_round_measures()
 
@@ -224,6 +225,20 @@ class MagMate(tk.Tk):
                 for row in reorder], on_open=self.open_stock).pack(fill="both", expand=True, padx=10, pady=(0, 10))
         else:
             self.text(panel, "Derzeit kein zusätzlicher Lieferantennachschub nötig.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=16, pady=8)
+
+    def due_rounds(self):
+        pending = self.rounds_page.pending()
+        if not pending:
+            return
+        rooms = self.rounds_page.due_rooms(pending)
+        controls = "1 Kontrolle" if len(pending) == 1 else f"{len(pending)} Kontrollen"
+        places = "1 Raum" if len(rooms) == 1 else f"{len(rooms)} Räumen"
+        panel = self.card(self.content)
+        panel.pack(fill="x", pady=(0, 9))
+        self.text(panel, f"{controls} in {places} fällig", 13, "bold", WHITE, GREEN).pack(
+            side="left", padx=10, pady=5)
+        self.button(panel, "Rundgänge öffnen", self.rounds_page.open_today).pack(
+            side="right", padx=6, pady=3)
 
     def open_round_measures(self):
         measures = self.rounds_page.store.measures()
