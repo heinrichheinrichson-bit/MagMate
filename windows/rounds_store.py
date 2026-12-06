@@ -20,6 +20,13 @@ CREATE TABLE IF NOT EXISTS round_point (
     name TEXT NOT NULL, kind TEXT NOT NULL, weekdays TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1, planned_from TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS waste_type (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE
+);
+CREATE TABLE IF NOT EXISTS round_waste (
+    point_id INTEGER PRIMARY KEY REFERENCES round_point(id) ON DELETE CASCADE,
+    type_id INTEGER NOT NULL REFERENCES waste_type(id)
+);
 CREATE TABLE IF NOT EXISTS round_log (
     id INTEGER PRIMARY KEY, point_id INTEGER NOT NULL REFERENCES round_point(id),
     checked_on TEXT NOT NULL, planned_day TEXT, result TEXT NOT NULL, note TEXT NOT NULL,
@@ -39,6 +46,12 @@ class RoundsStore:
         self.store = store
         with store.connect() as db:
             db.executescript(SCHEMA)
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("INSERT OR IGNORE INTO settings VALUES ('abfallarten-1')").rowcount:
+                db.executemany("INSERT INTO waste_type(name) VALUES (?)", ((name,) for name in (
+                    "Papier", "Kunststoff", "Restmüll", "Ölkontaminierter Abfall",
+                    "Sandstrahlstaub", "Schleifstaub", "Schleifmittel")))
+
 
     def rooms(self):
         with self.store.connect() as db:
@@ -46,9 +59,27 @@ class RoundsStore:
 
     def points(self):
         with self.store.connect() as db:
-            return list(db.execute("""SELECT p.*,r.hall,r.name AS room
+            return list(db.execute("""SELECT p.*,r.hall,r.name AS room,
+                COALESCE(w.type_id,t.id) AS waste_type_id
                 FROM round_point p JOIN round_room r ON r.id=p.room_id
+                LEFT JOIN round_waste w ON w.point_id=p.id
+                LEFT JOIN waste_type t ON p.kind='Behälter' AND p.name=t.name COLLATE NOCASE
                 ORDER BY r.hall,r.name,p.name,p.id"""))
+
+    def waste_types(self):
+        with self.store.connect() as db:
+            return list(db.execute("SELECT id,name FROM waste_type ORDER BY name COLLATE NOCASE"))
+
+    def save_waste_type(self, name, key=None):
+        name = required(name, "Abfallart")
+        with self.store.connect(write=True) as db:
+            if key is None:
+                db.execute("INSERT INTO waste_type(name) VALUES (?)", (name,))
+            else:
+                db.execute("""INSERT OR IGNORE INTO round_waste(point_id,type_id)
+                    SELECT p.id,t.id FROM round_point p JOIN waste_type t ON p.name=t.name COLLATE NOCASE
+                    WHERE t.id=? AND p.kind='Behälter'""", (key,))
+                db.execute("UPDATE waste_type SET name=? WHERE id=?", (name, key))
 
     def save_room(self, hall, name, key=None):
         hall, name = required(hall, "Halle / Bereich"), required(name, "Raum / Standort")
@@ -58,18 +89,24 @@ class RoundsStore:
             db.execute("UPDATE round_room SET hall=?,name=? WHERE id=?", (hall, name, key))
             return key
 
-    def save_point(self, room_id, name, kind, days, key=None):
+    def save_point(self, room_id, name, kind, days, key=None, *, waste_type=None):
         name = required(name, "Kontrollpunkt")
         if kind not in KINDS or any(day not in range(7) for day in days):
             raise ValueError("Bitte einen gültigen Kontrolltyp und Wochentage wählen.")
         schedule = "".join(str(day) for day in sorted(set(days)))
         with self.store.connect(write=True) as db:
             if key is None:
-                return db.execute("""INSERT INTO round_point(room_id,name,kind,weekdays,planned_from)
+                key = db.execute("""INSERT INTO round_point(room_id,name,kind,weekdays,planned_from)
                     VALUES (?,?,?,?,?)""", (room_id, name, kind, schedule, date.today().isoformat())).lastrowid
-            db.execute("""UPDATE round_point SET room_id=?,name=?,kind=?,
-                planned_from=CASE WHEN weekdays<>? THEN ? ELSE planned_from END,
-                weekdays=? WHERE id=?""", (room_id, name, kind, schedule, date.today().isoformat(), schedule, key))
+            else:
+                db.execute("""UPDATE round_point SET room_id=?,name=?,kind=?,
+                    planned_from=CASE WHEN weekdays<>? THEN ? ELSE planned_from END,
+                    weekdays=? WHERE id=?""", (room_id, name, kind, schedule, date.today().isoformat(), schedule, key))
+            if kind == "Behälter" and waste_type is not None:
+                db.execute("""INSERT INTO round_waste(point_id,type_id) VALUES (?,?)
+                    ON CONFLICT(point_id) DO UPDATE SET type_id=excluded.type_id""", (key, waste_type))
+            else:
+                db.execute("DELETE FROM round_waste WHERE point_id=?", (key,))
             return key
 
     def _delete_scope(self, db, key, room):

@@ -328,31 +328,117 @@ class RoundsPage:
         name, _ = app.field(form, "Raum / Standort", values.get("name", ""), row=1)
         app.open_dialog(win, focus)
 
-    def edit_point(self, point=None):
+    def edit_point(self, point=None, *, waste=False):
         app = self.app
         item = dict(point or {})
-        rooms = {f'{room["hall"]} · {room["name"]}': room["id"] for room in self.store.rooms()}
-        room_name = next(name for name, key in rooms.items() if key == item.get("room_id", self.room_id))
+        rooms = {}
+        for room in self.store.rooms():
+            caption = f'{room["hall"]} · {room["name"]}'
+            if caption in rooms:
+                caption += f' (Nr. {room["id"]})'
+            rooms[caption] = room["id"]
+        if not rooms:
+            messagebox.showinfo("Standort fehlt", "Lege zuerst unter Rundgänge → Räume den gewünschten Standort an.", parent=app)
+            return
+        room_name = next((name for name, key in rooms.items() if key == item.get("room_id", self.room_id)), "")
         days = [tk.BooleanVar(value=str(i) in item.get("weekdays", "")) for i in range(7)]
+        types = {row["name"]: row["id"] for row in self.store.waste_types()}
+        chosen_type = next((name for name, key in types.items() if key == item.get("waste_type_id")), "")
         def save():
+            if place.get() not in rooms:
+                raise ValueError("Bitte einen Raum oder Standort auswählen.")
+            if waste and classification.get() not in types:
+                raise ValueError("Bitte eine Abfallart auswählen.")
             self.room_id = rooms[place.get()]
-            self.point_id = self.store.save_point(self.room_id, name.get(), kind.get(),
-                [i for i, flag in enumerate(days) if flag.get()], item.get("id"))
+            self.point_id = self.store.save_point(self.room_id, name.get() or classification.get(), kind.get(),
+                [i for i, flag in enumerate(days) if flag.get()], item.get("id"), waste_type=types.get(classification.get()))
             self.planned = None
             app.render()
-            app.notice.set("Kontrollpunkt gespeichert.")
-        win, form = app.dialog("Kontrollpunkt bearbeiten" if point else "Neuer Kontrollpunkt",
-            "Wähle die festen Prüftage. Ohne Prüftag bleibt der Punkt als Zusatzkontrolle im Raum verfügbar.",
-            "Speichern", save)
-        name, focus = app.field(form, "Kontrollpunkt", item.get("name", ""), row=0)
-        place, place_control = app.field(form, "Raum", room_name, options=list(rooms), row=1)
-        kind, kind_control = app.field(form, "Kontrolltyp", item.get("kind", "Allgemein"), options=list(KINDS), row=2)
+            app.notice.set("Behälter gespeichert." if waste else "Kontrollpunkt gespeichert.")
+        title = ("Behälter bearbeiten" if point else "Neuer Behälter") if waste else (
+                 "Kontrollpunkt bearbeiten" if point else "Neuer Kontrollpunkt")
+        win, form = app.dialog(title, "Ohne Prüftag bleibt der Punkt als Zusatzkontrolle verfügbar.",
+                               "Speichern", save)
+        name, focus = app.field(form, "Bezeichnung (optional)" if waste else "Kontrollpunkt",
+                               item.get("name", ""), options=None if waste else list(types), row=0)
+        place, place_control = app.field(form, "Raum / Standort", room_name, options=list(rooms), row=1)
+        if waste:
+            kind = tk.StringVar(value="Behälter")
+        else:
+            kind, kind_control = app.field(form, "Kontrolltyp", item.get("kind", "Allgemein"),
+                                           options=list(KINDS), row=2)
+            kind_control.configure(state="readonly")
+        classification, type_control = app.field(form, "Abfallart" if waste else "Abfallart (optional)",
+            chosen_type, options=list(types) if waste else ["", *types], row=2 if waste else 3)
+        type_control.configure(state="readonly")
         place_control.configure(state="readonly")
-        kind_control.configure(state="readonly")
+        def select_type(_):
+            if classification.get():
+                kind.set("Behälter")
+        def pick_name(_):
+            classification.set(name.get())
+            kind.set("Behälter")
+        type_control.bind("<<ComboboxSelected>>", select_type)
+        if not waste:
+            focus.bind("<<ComboboxSelected>>", pick_name)
         strip = tk.Frame(form, bg=form.cget("bg"))
-        strip.grid(row=6, columnspan=2, sticky="w")
+        strip.grid(row=6 if waste else 8, columnspan=2, sticky="w")
         for day, flag in zip(DAYS, days):
             ttk.Checkbutton(strip, text=day, variable=flag).pack(side="left", padx=(0, 7))
+        app.open_dialog(win, type_control if waste else focus)
+
+    def waste(self):
+        app = self.app
+        app.heading("Abfallmanagement", "Behälter und ihre offenen Leerungen an einem Ort.",
+                    [("Abfallarten", self.waste_types, False),
+                     ("Neuer Behälter", lambda: self.edit_point(waste=True), True)])
+        rows = {str(p["id"]): p for p in self.store.points() if p["waste_type_id"] is not None}
+        types = {row["id"]: row["name"] for row in self.store.waste_types()}
+        measures = {row["point_id"]: row for row in self.store.measures()}
+        footer = tk.Frame(app.content, bg=app.content.cget("bg"))
+        footer.pack(side="bottom", fill="x", pady=(7, 0))
+        table = app.make_table(app.content, [("place","Raum / Standort",170), ("name","Behälter",145),
+            ("type","Abfallart",105), ("status","Status",104)], [(key, (
+            f'{p["hall"]} · {p["room"]}', p["name"], types[p["waste_type_id"]],
+            measures[p["id"]]["result"] if p["id"] in measures else "Aktiv" if p["active"] else "Deaktiviert"),
+            "low" if p["id"] in measures else "") for key,p in rows.items()],
+            on_open=lambda key: self.edit_point(rows[str(key)], waste=True))
+        table.pack(fill="both", expand=True)
+        def selected(_=None):
+            for child in footer.winfo_children():
+                child.destroy()
+            keys = table.tree.selection()
+            if not keys:
+                app.text(footer, "Lege einen Behälter an oder wähle eine Abfallart im Rundgang.").pack(side="left")
+                return
+            row = rows[keys[0]]
+            app.button(footer, "Bearbeiten", lambda: self.edit_point(row, waste=True)).pack(side="left")
+            app.button(footer, "Löschen", lambda: self.delete(row, room=False)).pack(side="left", padx=4)
+            if row["id"] in measures:
+                app.button(footer, "Maßnahme öffnen",
+                           lambda: self.open_measures(measures[row["id"]]["id"])).pack(side="right")
+        if rows:
+            key = str(self.point_id)
+            table.tree.selection_set(key if key in rows else next(iter(rows)))
+        table.tree.bind("<<TreeviewSelect>>", selected)
+        selected()
+
+    def waste_types(self):
+        app = self.app
+        items = {row["name"]: row["id"] for row in self.store.waste_types()}
+        def save():
+            try:
+                self.store.save_waste_type(name.get(), items.get(existing.get()))
+            except sqlite3.IntegrityError:
+                raise ValueError("Diese Abfallart gibt es bereits.") from None
+            app.render()
+            app.notice.set("Abfallart gespeichert.")
+        win, form = app.dialog("Abfallarten", "Zum Umbenennen eine Abfallart wählen. Für eine neue Art die Auswahl leer lassen.",
+                               "Speichern", save)
+        existing, selector = app.field(form, "Vorhandene Abfallart", options=["", *items], row=0)
+        selector.configure(state="readonly")
+        name, focus = app.field(form, "Name", row=1)
+        selector.bind("<<ComboboxSelected>>", lambda _: name.set(existing.get()))
         app.open_dialog(win, focus)
 
     def delete(self, item, *, room):

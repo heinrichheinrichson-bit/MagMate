@@ -1,12 +1,12 @@
-# MagMate für Windows 1.24
+# MagMate für Windows 1.25
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.24.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.25.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.24.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.25.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.24 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.25 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -33,6 +33,12 @@ Die **Übersicht** zeigt die drei ältesten offenen Maßnahmen samt Ort und Meld
 Bei leerer Raumliste lädt **Beispiele laden** bearbeitbare Muster für Halle 31, 34 und 79. Seife und Papier haben beispielhafte Prüftage. Spezialabfälle sind ohne Prüftage hinterlegt. Trage dafür die betrieblich festgelegten Intervalle ein.
 
 Unter **Raum verwalten → Raum löschen** oder am Kontrollpunkt unter **Mehr … → Kontrollpunkt löschen** kannst du Einträge dauerhaft entfernen. Die Rückfrage zeigt, wie viele zugehörige Kontrollen und Maßnahmen mitgelöscht werden.
+
+## Abfallmanagement
+
+**Abfallmanagement → Abfallarten** verwaltet die Auswahl, etwa Papier, Kunststoff und Restmüll. Im Rundgang kannst du diese Vorschläge direkt unter **Kontrollpunkt** wählen oder einen eigenen Namen eingeben. Die Auswahl einer Abfallart stellt den Kontrolltyp auf **Behälter**. Eine konkret benannte Variante wie **Papier · neben der Tür** kann dieselbe Abfallart verwenden.
+
+Unter **Neuer Behälter** wählst du die Abfallart und einen bestehenden Raum oder Standort. Der Behälter ist sofort auch im Rundgang sichtbar. Eine über den Rundgang gemeldete **Leerung nötig** erscheint als offene Maßnahme beim Behälter. Vorhandene Behälter mit einem Namen, der einer Abfallart entspricht, erscheinen direkt in der Übersicht.
 
 ## Kalender
 
@@ -64,7 +70,7 @@ Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei B
 
 Klicke eine Spaltenüberschrift zum Sortieren an. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
 
-Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.24.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
+Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.25.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
 
 - **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
 - **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.

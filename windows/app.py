@@ -27,7 +27,6 @@ AMBER, GOLD = "#ffedcf", "#774515"
 MODULES = {
     "Arbeitsplanung": "Aufgaben terminieren und Wiederholungen organisieren.",
     "Wäscherei": "Abgabe und Rücklauf von Arbeitskleidung verfolgen.",
-    "Abfallmanagement": "Sammelstellen und Abholungen organisieren.",
     "Statistik": "Verbrauch und Bestandsbewegungen auswerten.",
 }
 
@@ -99,13 +98,13 @@ class MagMate(tk.Tk):
         nav = tk.Frame(self.rail, bg=DARK)
         nav.pack(fill="both", expand=True, padx=11)
         self.nav = {}
-        for key in ("Übersicht", "Lager", "Besorgungsliste", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf", "Arbeitsplatzprofile", "Kalender", "Kontakte", "Rundgänge"):
+        for key in ("Übersicht", "Lager", "Besorgungsliste", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf", "Arbeitsplatzprofile", "Kalender", "Kontakte", "Rundgänge", "Abfallmanagement"):
             self.nav[key] = self.nav_button(nav, key)
         self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(12, 3))
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.24", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.25", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -164,6 +163,8 @@ class MagMate(tk.Tk):
             self.internal_page()
         elif self.current == "Kalender":
             self.calendar_page.render()
+        elif self.current == "Abfallmanagement":
+            self.rounds_page.waste()
         elif self.current == "Rundgänge":
             self.rounds_page.render()
         elif self.current == "Kontakte":
