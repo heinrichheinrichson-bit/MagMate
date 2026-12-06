@@ -72,6 +72,33 @@ class RoundsStore:
                 weekdays=? WHERE id=?""", (room_id, name, kind, schedule, date.today().isoformat(), schedule, key))
             return key
 
+    def _delete_scope(self, db, key, room):
+        where = "room_id=?" if room else "id=?"
+        points = tuple(row["id"] for row in db.execute(f"SELECT id FROM round_point WHERE {where}", (key,)))
+        if not points:
+            return points, (0, 0, 0)
+        markers = ",".join("?" for _ in points)
+        logs = db.execute(f"SELECT COUNT(*) FROM round_log WHERE point_id IN ({markers})", points).fetchone()[0]
+        measures = db.execute(f"SELECT COUNT(*) FROM round_followup WHERE point_id IN ({markers})", points).fetchone()[0]
+        return points, (len(points), logs, measures)
+
+    def deletion_counts(self, key, *, room):
+        with self.store.connect() as db:
+            return self._delete_scope(db, key, room)[1]
+
+    def delete(self, key, *, room, expected):
+        with self.store.connect(write=True) as db:
+            points, counts = self._delete_scope(db, key, room)
+            if counts != expected:
+                raise ValueError("Die Daten haben sich geändert. Bitte öffne die Löschbestätigung erneut.")
+            if points:
+                markers = ",".join("?" for _ in points)
+                db.execute(f"DELETE FROM round_followup WHERE point_id IN ({markers})", points)
+                db.execute(f"DELETE FROM round_log WHERE point_id IN ({markers})", points)
+                db.execute(f"DELETE FROM round_point WHERE id IN ({markers})", points)
+            if room:
+                db.execute("DELETE FROM round_room WHERE id=?", (key,))
+
     def set_active(self, key, active):
         with self.store.connect(write=True) as db:
             if active:

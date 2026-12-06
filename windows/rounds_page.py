@@ -196,7 +196,12 @@ class RoundsPage:
         header.pack(fill="x", padx=9, pady=7)
         app.text(header, f'{room["hall"]} · {room["name"]}', 14, "bold", "#ffffff",
                  wraplength=230).pack(side="left")
-        app.button(header, "Raum bearbeiten", lambda: self.edit_room(room)).pack(side="right")
+        room_actions = tk.Menubutton(header, text="Raum verwalten ▾", bg="#ffffff", relief="flat", padx=5, pady=7)
+        menu = tk.Menu(room_actions, tearoff=False)
+        menu.add_command(label="Raum bearbeiten", command=lambda: self.edit_room(room))
+        menu.add_command(label="Raum löschen", command=lambda: self.delete(room, room=True))
+        room_actions.configure(menu=menu)
+        room_actions.pack(side="right")
         footer = tk.Frame(surface, bg="#ffffff")
         footer.pack(side="bottom", fill="x", padx=7, pady=5)
         app.button(footer, "Neuer Kontrollpunkt", self.edit_point).pack(side="left")
@@ -272,6 +277,8 @@ class RoundsPage:
         menu.add_command(label="Bearbeiten", command=lambda: self.edit_point(point))
         menu.add_command(label="Deaktivieren" if point["active"] else "Aktivieren",
                          command=lambda: self.change_active(point))
+        menu.add_separator()
+        menu.add_command(label="Kontrollpunkt löschen", command=lambda: self.delete(point, room=False))
         menu_button.configure(menu=menu)
         menu_button.pack(side="right")
 
@@ -339,6 +346,31 @@ class RoundsPage:
         for day, flag in zip(DAYS, days):
             ttk.Checkbutton(strip, text=day, variable=flag).pack(side="left", padx=(0, 7))
         app.open_dialog(win, focus)
+
+    def delete(self, item, *, room):
+        app = self.app
+        key = item["id"]
+        subject = "Raum" if room else "Kontrollpunkt"
+        try:
+            expected = self.store.deletion_counts(key, room=room)
+        except sqlite3.Error as error:
+            messagebox.showerror("Rundgänge", str(error), parent=app)
+            return
+        points, logs, measures = expected
+        caption = f'{item["hall"]} · {item["name"]}' if room else f'{item["hall"]} · {item["room"]} · {item["name"]}'
+        related = ([f"Kontrollpunkte: {points}"] if room else []) + [
+            f"Prüfeinträge: {logs}", f"Maßnahmen: {measures}"]
+        if not messagebox.askyesno(f"{subject} endgültig löschen",
+                                   f"{caption}\n\nMitgelöscht werden:\n" + "\n".join(related),
+                                   icon="warning", default="no", parent=app):
+            return
+        def remove():
+            self.store.delete(key, room=room, expected=expected)
+            self.planned = self.point_id = self.last_quick = None
+            if room:
+                self.room_scroll.pop(key, None)
+                self.room_id = None
+        self.run(remove, f"{subject} gelöscht.")
 
     def change_active(self, point):
         def change():
