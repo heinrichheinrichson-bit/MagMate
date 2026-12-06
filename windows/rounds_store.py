@@ -96,7 +96,7 @@ class RoundsStore:
 
     def check(self, key, result, note, planned=None):
         with self.store.connect(write=True) as db:
-            self._check(db, key, result, note, planned)
+            return self._check(db, key, result, note, planned)
 
     def check_room_ok(self, room_id, planned):
         with self.store.connect(write=True) as db:
@@ -126,6 +126,19 @@ class RoundsStore:
             db.execute("UPDATE round_followup SET closed_on=? WHERE point_id=? AND closed_on IS NULL",
                        (today.isoformat(), key))
 
+        return row.lastrowid
+
+    def undo_check(self, log_id):
+        with self.store.connect(write=True) as db:
+            row = db.execute("""SELECT l.id,f.closed_on FROM round_log l
+                LEFT JOIN round_followup f ON f.log_id=l.id
+                WHERE l.id=? AND l.id=(SELECT MAX(id) FROM round_log WHERE point_id=l.point_id)""",
+                (log_id,)).fetchone()
+            if row is None or row["closed_on"]:
+                raise ValueError("Diese Kontrolle wurde inzwischen weiterbearbeitet.")
+            db.execute("DELETE FROM round_followup WHERE log_id=?", (log_id,))
+            db.execute("DELETE FROM round_log WHERE id=?", (log_id,))
+
     def history(self, room_id=None):
         with self.store.connect() as db:
             return list(db.execute("""SELECT l.*,f.id AS measure_id,f.closed_on FROM round_log l JOIN round_point p ON p.id=l.point_id
@@ -134,7 +147,7 @@ class RoundsStore:
 
     def measures(self):
         with self.store.connect() as db:
-            return list(db.execute("""SELECT f.id,l.checked_on,l.place_label,l.point_label,l.result,l.note
+            return list(db.execute("""SELECT f.id,f.point_id,l.checked_on,l.place_label,l.point_label,l.result,l.note
                 FROM round_followup f JOIN round_log l ON l.id=f.log_id WHERE f.closed_on IS NULL ORDER BY f.id"""))
 
     def close_measure(self, key):

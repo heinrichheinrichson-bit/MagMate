@@ -11,7 +11,9 @@ class RoundsPage:
     def __init__(self, app):
         self.app = app
         self.store = RoundsStore(app.store)
-        self.view = "Wochenplan"
+        self.view = "Heute"
+        self.last_quick = None
+        self.room_scroll = {}
         self.monday = date.today() - timedelta(days=date.today().weekday())
         self.room_id = None
         self.point_id = None
@@ -26,12 +28,12 @@ class RoundsPage:
         app.heading("Rundgänge", "Kontrollen planen, vor Ort erfassen und Maßnahmen nachhalten.")
         tabs = tk.Frame(app.content, bg=app.content.cget("bg"))
         tabs.pack(fill="x", pady=(0, 10))
-        for title in ("Wochenplan", "Räume & Kontrollpunkte", "Offene Maßnahmen", "Verlauf"):
+        for title in ("Heute", "Räume", "Wochenplan", "Maßnahmen", "Verlauf"):
             app.button(tabs, title, lambda page=title: self.go(page),
                        "#135f50" if title == self.view else "#ffffff",
                        "#ffffff" if title == self.view else "#172e32").pack(side="left", padx=(0, 5))
-        {"Wochenplan": self.week, "Räume & Kontrollpunkte": self.rooms,
-         "Offene Maßnahmen": self.measures, "Verlauf": self.history}[self.view]()
+        {"Heute": self.today, "Wochenplan": self.week, "Räume": self.rooms,
+         "Maßnahmen": self.measures, "Verlauf": self.history}[self.view]()
 
     def week(self):
         app = self.app
@@ -53,7 +55,7 @@ class RoundsPage:
             app.text(app.content, "In dieser Woche sind keine Kontrollen geplant. Wochentage legst du bei den Kontrollpunkten fest.",
                      wraplength=560).pack(anchor="w", pady=6)
             app.button(app.content, "Räume & Kontrollpunkte öffnen",
-                       lambda: self.go("Räume & Kontrollpunkte")).pack(anchor="w", pady=(0, 7))
+                       lambda: self.go("Räume")).pack(anchor="w", pady=(0, 7))
         actions = tk.Frame(app.content, bg=app.content.cget("bg"))
         actions.pack(side="bottom", fill="x", pady=(8, 0))
 
@@ -61,7 +63,7 @@ class RoundsPage:
             point, day, log = entries[index]
             self.room_id, self.point_id = point["room_id"], point["id"]
             self.planned = None if log else (point["id"], day)
-            self.go("Räume & Kontrollpunkte")
+            self.go("Räume")
 
         table = app.make_table(app.content, [("day","Prüftag",85), ("hall","Halle",90), ("room","Raum",130),
             ("point","Kontrollpunkt",175), ("status","Status",94)], records, on_open=open_room)
@@ -78,9 +80,61 @@ class RoundsPage:
         self.monday = self.monday + timedelta(weeks=offset) if offset else today - timedelta(days=today.weekday())
         self.app.render()
 
+    def pending(self):
+        today = date.today()
+        week = self.store.schedule(today - timedelta(days=today.weekday()))
+        pending = {}
+        for point, day, record in week:
+            if not record and point["active"] and day <= today:
+                pending.setdefault(point["id"], day)
+        return pending
+
+    def today(self):
+        app = self.app
+        pending = self.pending()
+        rooms = self.store.rooms()
+        counts = {}
+        for point in self.store.points():
+            if point["id"] in pending:
+                key = point["room_id"]
+                counts[key] = counts.get(key, 0) + 1
+        measures = len(self.store.measures())
+        summary = app.card(app.content)
+        summary.pack(fill="x", pady=(0, 10))
+        app.text(summary, f"{len(pending)} fällige Kontrollpunkte · {measures} offene Maßnahmen",
+                 15, "bold", "#ffffff").pack(anchor="w", padx=12, pady=(8, 2))
+        app.text(summary, "Hier stehen fällige und überfällige Punkte dieser Woche.",
+                 10, bg="#ffffff").pack(anchor="w", padx=12, pady=(0, 8))
+        if not counts:
+            app.text(app.content, "Heute sind keine Kontrollen fällig.").pack(anchor="w", pady=6)
+            app.button(app.content, "Alle Räume öffnen", lambda: self.go("Räume")).pack(anchor="w")
+            return
+
+        def open_room(key):
+            self.room_id, self.point_id, self.planned = key, None, None
+            self.go("Räume")
+
+        table = app.make_table(app.content, [("hall","Halle",120), ("room","Raum / Standort",230),
+                                  ("count","Fällige Punkte",100)],
+            [(str(room["id"]), (room["hall"], room["name"], counts[room["id"]]), "")
+             for room in rooms if room["id"] in counts], on_open=open_room)
+        actions = tk.Frame(app.content, bg=app.content.cget("bg"))
+        actions.pack(side="bottom", fill="x", pady=(8, 0))
+        table.pack(fill="both", expand=True)
+        table.tree.selection_set(table.tree.get_children()[0])
+        def click(event):
+            key = table.tree.identify_row(event.y)
+            if key:
+                open_room(int(key))
+        table.tree.bind("<ButtonRelease-1>", click)
+        def launch():
+            if table.tree.selection():
+                open_room(int(table.tree.selection()[0]))
+        app.button(actions, "Raum öffnen", launch, "#135f50", "#ffffff").pack(side="right")
+
     def rooms(self):
         app = self.app
-        rooms = {f'{room["hall"]} · {room["name"]}': room for room in self.store.rooms()}
+        rooms = {room["id"]: room for room in self.store.rooms()}
         bar = tk.Frame(app.content, bg=app.content.cget("bg"))
         bar.pack(fill="x", pady=(0, 8))
         app.button(bar, "Neuer Raum", self.edit_room).pack(side="left")
@@ -88,67 +142,137 @@ class RoundsPage:
             app.button(bar, "Beispiele laden", self.examples).pack(side="left", padx=5)
             app.text(app.content, "Lege einen Raum an oder lade die Muster für Halle 31, 34 und 79.").pack(anchor="w")
             return
-        selected = next((name for name, row in rooms.items() if row["id"] == self.room_id), next(iter(rooms)))
-        self.room_id = rooms[selected]["id"]
-        selector = ttk.Combobox(bar, state="readonly", values=list(rooms), width=30)
-        selector.set(selected)
-        selector.pack(side="left", fill="x", expand=True, padx=6)
+        if self.room_id not in rooms:
+            self.room_id = next(iter(rooms))
+        room = rooms[self.room_id]
+        if self.last_quick is not None:
+            app.button(bar, "Letzte Kontrolle rückgängig", self.undo).pack(side="right")
+
+        layout = tk.Frame(app.content, bg=app.content.cget("bg"))
+        layout.pack(fill="both", expand=True)
+        nav = app.card(layout)
+        nav.pack(side="left", fill="y", padx=(0, 9))
+        nav_tree = ttk.Treeview(nav, show="tree", selectmode="browse")
+        nav_tree.column("#0", width=185, stretch=False)
+        nav_scroll = ttk.Scrollbar(nav, orient="vertical", command=nav_tree.yview)
+        nav_tree.configure(yscrollcommand=nav_scroll.set)
+        nav_scroll.pack(side="right", fill="y")
+        nav_tree.pack(side="left", fill="y")
+        points = self.store.points()
+        pending = self.pending()
+        halls = {}
+        for item in rooms.values():
+            hall = item["hall"]
+            if hall not in halls:
+                halls[hall] = nav_tree.insert("", "end", text=hall, open=hall == room["hall"])
+            count = sum(p["room_id"] == item["id"] and p["id"] in pending for p in points)
+            suffix = f" · {count} fällig" if count else ""
+            nav_tree.insert(halls[hall], "end", iid=f'r{item["id"]}', text=item["name"] + suffix)
+        nav_tree.selection_set(f"r{self.room_id}")
+        nav_tree.see(f"r{self.room_id}")
         def select(_):
-            self.room_id, self.point_id, self.planned = rooms[selector.get()]["id"], None, None
-            app.render()
-        selector.bind("<<ComboboxSelected>>", select)
-        app.button(bar, "Raum bearbeiten", lambda: self.edit_room(rooms[selected])).pack(side="right")
-        today = date.today()
-        week = self.store.schedule(today - timedelta(days=today.weekday()))
-        pending = {}
-        for point, day, record in week:
-            if not record and point["active"] and day <= today:
-                pending.setdefault(point["id"], day)
+            selected = nav_tree.selection()
+            if selected and selected[0].startswith("r"):
+                key = int(selected[0][1:])
+                if key != self.room_id:
+                    self.room_id, self.point_id, self.planned = key, None, None
+                    app.render()
+        nav_tree.bind("<<TreeviewSelect>>", select)
+
+        surface = app.card(layout)
+        surface.pack(side="left", fill="both", expand=True)
+        header = tk.Frame(surface, bg="#ffffff")
+        header.pack(fill="x", padx=9, pady=7)
+        app.text(header, f'{room["hall"]} · {room["name"]}', 14, "bold", "#ffffff",
+                 wraplength=230).pack(side="left")
+        app.button(header, "Raum bearbeiten", lambda: self.edit_room(room)).pack(side="right")
+        footer = tk.Frame(surface, bg="#ffffff")
+        footer.pack(side="bottom", fill="x", padx=7, pady=5)
+        app.button(footer, "Neuer Kontrollpunkt", self.edit_point).pack(side="left")
+        selected_points = [point for point in points if point["room_id"] == self.room_id]
+        active = [point for point in selected_points if point["active"]]
+        if active:
+            app.button(footer, "Alle in Ordnung", lambda: self.room_ok(len(active), pending)).pack(side="right")
+        canvas = tk.Canvas(surface, bg="#edf4f1", highlightthickness=0)
+        scrollbar = ttk.Scrollbar(surface, orient="vertical", command=canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(fill="both", expand=True, padx=7)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        listing = tk.Frame(canvas, bg="#edf4f1")
+        slot = canvas.create_window(0, 0, window=listing, anchor="nw")
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(slot, width=event.width))
+        listing.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
         logs = {}
         for log in self.store.history(self.room_id):
             logs.setdefault(log["point_id"], log)
-        points = {str(point["id"]): point for point in self.store.points() if point["room_id"] == self.room_id}
-        records = []
-        for key, point in sorted(points.items(), key=lambda item: (not item[1]["active"], item[1]["id"] not in pending)):
-            plan = " ".join(DAYS[int(day)] for day in point["weekdays"]) or "Ohne Wochenplan"
-            log = logs.get(point["id"])
-            status = "Deaktiviert" if not point["active"] else "Fällig" if point["id"] in pending else "–"
-            records.append((key, (point["name"], plan, date.fromisoformat(log["checked_on"]).strftime("%d.%m.") if log else "–", status),
-                           "low" if status == "Fällig" else ""))
-        active = [point for point in points.values() if point["active"]]
-        summary = tk.Frame(app.content, bg=app.content.cget("bg"))
-        summary.pack(fill="x", pady=(0, 7))
-        app.text(summary, f"{sum(point['id'] in pending for point in active)} fällig · {len(active)} aktive Kontrollpunkte",
-                 size=10).pack(side="left")
-        if active:
-            app.button(summary, "Alle geprüft und in Ordnung", lambda: self.room_ok(len(active), pending)).pack(side="right")
-        actions = tk.Frame(app.content, bg=app.content.cget("bg"))
-        actions.pack(side="bottom", fill="x", pady=(7, 0))
-        table = app.make_table(app.content, [("name","Kontrollpunkt",230), ("days","Prüftage",155),
-            ("checked","Zuletzt geprüft",105), ("status","Status",90)], records)
-        table.pack(fill="both", expand=True)
+        open_points = {row["point_id"] for row in self.store.measures()}
+        for point in sorted(selected_points, key=lambda p: (not p["active"], p["id"] not in pending,
+                                                            p["id"] not in open_points)):
+            key = point["id"]
+            planned = self.planned[1] if self.planned and self.planned[0] == key else pending.get(key)
+            self.point_card(listing, point, planned, logs.get(key), key in open_points)
+        if not selected_points:
+            app.text(listing, "Für diesen Raum gibt es noch keine Kontrollpunkte.").pack(anchor="w", padx=8, pady=9)
 
-        def refresh():
-            for child in actions.winfo_children():
-                child.destroy()
-            app.button(actions, "Neuer Kontrollpunkt", self.edit_point).pack(side="left")
-            keys = table.tree.selection()
-            if not keys:
-                return
-            point = points[keys[0]]
-            self.point_id = point["id"]
-            planned = self.planned[1] if self.planned and self.planned[0] == self.point_id else pending.get(self.point_id)
-            if point["active"]:
-                app.button(actions, "Prüfen", lambda: self.check(point, planned), "#135f50", "#ffffff").pack(side="right")
-            app.button(actions, "Deaktivieren" if point["active"] else "Aktivieren",
-                       lambda: self.change_active(point)).pack(side="right", padx=4)
-            app.button(actions, "Bearbeiten", lambda: self.edit_point(point)).pack(side="right")
+        room_id = self.room_id
+        fraction = self.room_scroll.get(room_id, 0)
+        canvas.after_idle(lambda: canvas.yview_moveto(fraction))
+        def remember(first, last):
+            self.room_scroll[room_id] = float(first)
+            scrollbar.set(first, last)
+        canvas.configure(yscrollcommand=remember)
+        def wheel(event):
+            canvas.yview_scroll(-int(event.delta / 120), "units")
+        def bind_scroll(widget):
+            widget.bind("<MouseWheel>", wheel)
+            for child in widget.winfo_children():
+                bind_scroll(child)
+        bind_scroll(canvas)
 
-        if points:
-            key = str(self.point_id)
-            table.tree.selection_set(key if key in points else records[0][0])
-        table.tree.bind("<<TreeviewSelect>>", lambda _: refresh())
-        refresh()
+    def point_card(self, listing, point, planned, log, has_measure):
+        app = self.app
+        panel = app.card(listing)
+        panel.pack(fill="x", padx=5, pady=4)
+        head = tk.Frame(panel, bg="#ffffff")
+        head.pack(fill="x", padx=7, pady=(5, 0))
+        app.text(head, point["name"], 12, "bold", "#ffffff", wraplength=220).pack(side="left")
+        status = "Deaktiviert" if not point["active"] else "Fällig" if planned and planned <= date.today() else ""
+        if has_measure:
+            status = f"{status} · Maßnahme offen" if status else "Maßnahme offen"
+        if status:
+            app.text(head, status, 10, "bold", "#ffedcf").pack(side="right")
+        plan = " ".join(DAYS[int(day)] for day in point["weekdays"]) or "Ohne Prüftag"
+        last = f'Zuletzt {date.fromisoformat(log["checked_on"]):%d.%m.} · {log["result"]}' if log else "Noch ungeprüft"
+        app.text(panel, f"{plan}  |  {last}", 10, bg="#ffffff", wraplength=350).pack(anchor="w", padx=7, pady=3)
+        actions = tk.Frame(panel, bg="#ffffff")
+        actions.pack(fill="x", padx=5, pady=(0, 5))
+        if point["active"]:
+            ok, issue, _ = KINDS[point["kind"]]
+            app.button(actions, "✓ " + ok, lambda: self.quick(point, ok, planned),
+                       "#135f50", "#ffffff").pack(side="left")
+            app.button(actions, issue, lambda: self.quick(point, issue, planned)).pack(side="left", padx=(3, 0))
+        menu_button = tk.Menubutton(actions, text="Mehr …", bg="#ffffff", relief="flat", padx=5, pady=7)
+        menu = tk.Menu(menu_button, tearoff=False)
+        if point["active"]:
+            menu.add_command(label="Mit Notiz / weiteres Ergebnis", command=lambda: self.check(point, planned))
+        menu.add_command(label="Bearbeiten", command=lambda: self.edit_point(point))
+        menu.add_command(label="Deaktivieren" if point["active"] else "Aktivieren",
+                         command=lambda: self.change_active(point))
+        menu_button.configure(menu=menu)
+        menu_button.pack(side="right")
+
+    def quick(self, point, result, planned):
+        def save():
+            self.last_quick = self.store.check(point["id"], result, "",
+                planned if planned and planned <= date.today() else None)
+            self.planned = None
+        self.run(save, f'{point["name"]} · {result}')
+
+    def undo(self):
+        def revert():
+            self.store.undo_check(self.last_quick)
+            self.last_quick = None
+        self.run(revert, "Letzte Kontrolle rückgängig gemacht.")
 
     def room_ok(self, count, pending):
         if not messagebox.askyesno("Raum geprüft",
