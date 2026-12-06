@@ -1,6 +1,7 @@
 """Local scratchpad for notes and potential MagMate improvements."""
 from datetime import datetime
 import sqlite3
+from appearance import theme
 import tkinter as tk
 from tkinter import messagebox
 
@@ -22,7 +23,7 @@ class NotesPage:
             return
         preview = app.card(app.content)
         preview.pack(side="bottom", fill="x", pady=(8, 0))
-        controls = tk.Frame(preview, bg="#ffffff")
+        controls = tk.Frame(preview, bg=theme.paper)
         controls.pack(side="bottom", fill="x", padx=8, pady=5)
         body = tk.Text(preview, height=5, wrap="word", relief="flat", font=("Segoe UI", 10), state="disabled")
         body.pack(fill="x", padx=9, pady=(6, 0))

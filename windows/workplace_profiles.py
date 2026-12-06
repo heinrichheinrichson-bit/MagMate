@@ -1,5 +1,6 @@
 """Workspace profiles and model-level equipment assignments."""
 import sqlite3
+from appearance import theme
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -30,7 +31,7 @@ class WorkplaceProfiles:
                 child.destroy()
             selection = table.tree.selection()
             if not selection:
-                app.text(panel, "Lege einen Arbeitsplatz an.", bg="#ffffff").pack(anchor="w", padx=12, pady=10)
+                app.text(panel, "Lege einen Arbeitsplatz an.", bg=theme.paper).pack(anchor="w", padx=12, pady=10)
                 return
             profile = profiles[selection[0]]
             self.selected_profile = profile["id"]
@@ -45,14 +46,14 @@ class WorkplaceProfiles:
 
     def equipment(self, panel, profile):
         app = self.app
-        toolbar = tk.Frame(panel, bg="#ffffff")
+        toolbar = tk.Frame(panel, bg=theme.paper)
         toolbar.pack(fill="x", padx=9, pady=(6, 0))
-        app.text(toolbar, "Zugeordnete Ausrüstung", 12, "bold", "#ffffff").pack(side="left")
-        app.button(toolbar, "Artikel zuordnen", lambda: self.assignment_form(profile), "#135f50", "#ffffff").pack(side="right")
+        app.text(toolbar, "Zugeordnete Ausrüstung", 12, "bold", theme.paper).pack(side="left")
+        app.button(toolbar, "Artikel zuordnen", lambda: self.assignment_form(profile), theme.accent, theme.on_accent).pack(side="right")
         app.button(toolbar, "Profil bearbeiten", lambda: self.profile_form(profile)).pack(side="right", padx=5)
         if profile["demo"]:
             app.text(panel, "Fiktives Beispiel · keine verbindliche PSA-Vorgabe",
-                     10, bg="#fff0d7", fg="#774515", padx=7, pady=4).pack(fill="x", padx=9, pady=(4, 0))
+                     10, bg=theme.amber, fg=theme.warning, padx=7, pady=4).pack(fill="x", padx=9, pady=(4, 0))
 
         rows = {str(row["id"]): row for row in self.store.workplace_products(profile["id"])}
         table = app.make_table(panel, [
@@ -61,7 +62,7 @@ class WorkplaceProfiles:
         ], [(key, (row["name"] if row["active"] else row["name"] + " (archiviert)",
                    row["category"], "Ja" if row["issue"] else "–", "Ja" if row["wear"] else "–"), "")
             for key, row in rows.items()])
-        footer = tk.Frame(panel, bg="#ffffff")
+        footer = tk.Frame(panel, bg=theme.paper)
         footer.pack(side="bottom", fill="x", padx=9, pady=6)
         table.pack(fill="both", expand=True, padx=9, pady=(6, 0))
 

@@ -1046,6 +1046,17 @@ class Store:
                                       LEFT JOIN movement_place ON movement_place.movement_id=movement.id
                                       ORDER BY movement.id DESC"""))
 
+    def light_appearance(self):
+        with self.connect() as db:
+            return db.execute("SELECT 1 FROM settings WHERE key='appearance-light'").fetchone() is not None
+
+    def save_light_appearance(self, enabled):
+        with self.connect(write=True) as db:
+            if enabled:
+                db.execute("INSERT OR IGNORE INTO settings VALUES ('appearance-light')")
+            else:
+                db.execute("DELETE FROM settings WHERE key='appearance-light'")
+
     def backup(self, destination):
         destination = Path(destination)
         if destination.resolve() == self.path.resolve():

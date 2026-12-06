@@ -1,4 +1,5 @@
 """Guided stocktaking for a single storage location."""
+from appearance import theme
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -32,22 +33,22 @@ class InventoryCount:
 
         editor = app.card(app.content)
         editor.pack(fill="x", pady=(8, 0))
-        controls = tk.Frame(editor, bg="#ffffff")
+        controls = tk.Frame(editor, bg=theme.paper)
         controls.pack(fill="x", padx=11, pady=(8, 4))
         self.focused_row = None
         loading = False
         qty = tk.StringVar()
         label = tk.StringVar(value="Platz wählen und Liste laden.")
-        tk.Label(controls, textvariable=label, bg="#ffffff", anchor="w",
+        tk.Label(controls, textvariable=label, bg=theme.paper, anchor="w",
                  font=("Segoe UI Semibold", 10)).pack(side="left", fill="x", expand=True)
         entry = ttk.Entry(controls, textvariable=qty, width=10)
         entry.pack(side="right")
         progress = tk.StringVar()
-        tk.Label(editor, textvariable=progress, bg="#ffffff", anchor="w", font=("Segoe UI", 10)).pack(
+        tk.Label(editor, textvariable=progress, bg=theme.paper, anchor="w", font=("Segoe UI", 10)).pack(
             fill="x", padx=11, pady=(0, 5))
-        footer = tk.Frame(editor, bg="#ffffff")
+        footer = tk.Frame(editor, bg=theme.paper)
         footer.pack(fill="x", padx=11, pady=(0, 7))
-        review_button = app.button(footer, "Abweichungen prüfen", self.review, "#135f50", "#ffffff")
+        review_button = app.button(footer, "Abweichungen prüfen", self.review, theme.accent, theme.on_accent)
         review_button.pack(side="right")
 
         def update_progress():

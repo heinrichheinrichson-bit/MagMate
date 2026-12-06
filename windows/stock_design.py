@@ -3,8 +3,7 @@ import tkinter as tk
 from tkinter import font, ttk
 
 
-PAPER, BACK, DARK = "#182723", "#101c19", "#102e2a"
-EDGE, INK, SOFT, SELECTED, GREEN = "#354640", "#e4f0e9", "#adc0b7", "#25473b", "#a2e3ca"
+from appearance import theme
 
 
 def rounded(canvas, x, y, width, height, radius, **options):
@@ -16,7 +15,9 @@ def rounded(canvas, x, y, width, height, radius, **options):
 
 
 class Surface(tk.Canvas):
-    def __init__(self, parent, *, background=BACK, fill=PAPER, padding=8, radius=12):
+    def __init__(self, parent, *, background=None, fill=None, padding=8, radius=12):
+        background = theme.background if background is None else background
+        fill = theme.paper if fill is None else fill
         super().__init__(parent, bg=background, highlightthickness=0, borderwidth=0)
         self.inner = tk.Frame(self, bg=fill)
         slot = self.create_window(padding, padding, window=self.inner, anchor="nw")
@@ -24,7 +25,7 @@ class Surface(tk.Canvas):
         def resize(event):
             self.delete("frame")
             rounded(self, 1, 1, max(1, event.width-2), max(1, event.height-2), radius,
-                    fill=fill, outline=EDGE, tags="frame")
+                    fill=fill, outline=theme.line, tags="frame")
             self.tag_lower("frame")
             self.itemconfigure(slot, width=max(1,event.width-2*padding), height=max(1,event.height-2*padding))
         self.bind("<Configure>", resize)
@@ -35,23 +36,23 @@ class StockTable(tk.Frame):
     weights = (24, 13, 27, 12, 9, 15)
 
     def __init__(self, parent, columns, sort, open_details):
-        super().__init__(parent, bg=PAPER)
+        super().__init__(parent, bg=theme.paper)
         self.columns = columns
         self.sort = sort
         self.open_details = open_details
         self.records = {}
         self.current = None
-        self.header = tk.Canvas(self, height=39, bg=BACK, highlightthickness=0)
+        self.header = tk.Canvas(self, height=39, bg=theme.background, highlightthickness=0)
         self.header.pack(fill="x")
-        row = tk.Frame(self, bg=PAPER)
+        row = tk.Frame(self, bg=theme.paper)
         row.pack(fill="both", expand=True)
-        self.canvas = tk.Canvas(row, bg=PAPER, highlightthickness=0, takefocus=True)
+        self.canvas = tk.Canvas(row, bg=theme.paper, highlightthickness=0, takefocus=True)
         self.canvas.pack(side="left", fill="both", expand=True)
         style = ttk.Style(self)
         style.layout("StockDesign.Vertical.TScrollbar", [("Vertical.Scrollbar.trough", {
             "sticky":"ns", "children":[("Vertical.Scrollbar.thumb", {"sticky":"nswe","expand":"1"})]})])
-        style.configure("StockDesign.Vertical.TScrollbar", background="#526961", troughcolor=BACK,
-                        bordercolor=BACK, lightcolor="#526961", darkcolor="#526961", width=8)
+        style.configure("StockDesign.Vertical.TScrollbar", background=theme.scrollbar, troughcolor=theme.background,
+                        bordercolor=theme.background, lightcolor=theme.scrollbar, darkcolor=theme.scrollbar, width=8)
         scroll = ttk.Scrollbar(row, orient="vertical", command=self.canvas.yview,
                                style="StockDesign.Vertical.TScrollbar")
         scroll.pack(side="right", fill="y")
@@ -85,8 +86,8 @@ class StockTable(tk.Frame):
         for index, (key, _, _) in enumerate(self.columns):
             numeric = index in (3,4)
             self.header.create_text(edges[index+1]-8 if numeric else edges[index]+10, 19,
-                text=self.labels[key], fill=INK, font=self.strong, anchor="e" if numeric else "w")
-        self.header.create_line(0,38,self.header.winfo_width(),38,fill=EDGE)
+                text=self.labels[key], fill=theme.ink, font=self.strong, anchor="e" if numeric else "w")
+        self.header.create_line(0,38,self.header.winfo_width(),38,fill=theme.line)
 
     def crop(self, title, width, face):
         if face.measure(title) <= width:
@@ -102,12 +103,12 @@ class StockTable(tk.Frame):
         for index,(key,(values,tag)) in enumerate(self.records.items()):
             y = index*self.row_height
             c.create_rectangle(0,y,edges[-1],y+self.row_height,
-                               fill=SELECTED if key==self.current else PAPER, outline="", tags="row")
+                               fill=theme.selected if key==self.current else theme.paper, outline="", tags="row")
             for column, value in enumerate(values):
                 text = str(value)
                 numeric = column in (3,4)
                 face = self.link if column == 0 else self.strong if column == 4 else self.normal
-                color = "#ffcf78" if tag == "low" and column == 5 else GREEN if column == 0 else INK
+                color = theme.warning if tag == "low" and column == 5 else theme.accent if column == 0 else theme.ink
                 pos = edges[column+1]-8 if numeric else edges[column]+10
                 width = edges[column+1]-edges[column]-17
                 if column == 2 and " · " in text:
@@ -115,11 +116,11 @@ class StockTable(tk.Frame):
                     c.create_text(pos,y+self.row_height/2-9,anchor="w",text=self.crop(first,width,face),
                                   fill=color,font=face,tags="row")
                     c.create_text(pos,y+self.row_height/2+9,anchor="w",text=self.crop(second,width,face),
-                                  fill=SOFT,font=self.normal,tags="row")
+                                  fill=theme.muted,font=self.normal,tags="row")
                 else:
                     c.create_text(pos,y+self.row_height/2,anchor="e" if numeric else "w",
                                   text=self.crop(text,width,face),fill=color,font=face,tags="row")
-            c.create_line(0,y+self.row_height-1,edges[-1],y+self.row_height-1,fill=EDGE,tags="row")
+            c.create_line(0,y+self.row_height-1,edges[-1],y+self.row_height-1,fill=theme.line,tags="row")
         c.configure(scrollregion=(0,0,max(1,c.winfo_width()),len(self.records)*self.row_height))
         self.draw_header()
 

@@ -1,6 +1,7 @@
 """Windows interface for scheduled and additional inspections."""
 from datetime import date, timedelta
 import sqlite3
+from appearance import theme
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -50,8 +51,8 @@ class RoundsPage:
         tabs.pack(fill="x", pady=(0, 10))
         for title in ("Heute", "Räume", "Wochenplan", "Maßnahmen", "Verlauf"):
             app.button(tabs, title, lambda page=title: self.go(page),
-                       "#135f50" if title == self.view else "#ffffff",
-                       "#ffffff" if title == self.view else "#172e32").pack(side="left", padx=(0, 5))
+                       theme.accent if title == self.view else theme.paper,
+                       theme.on_accent if title == self.view else theme.ink).pack(side="left", padx=(0, 5))
         {"Heute": self.today, "Wochenplan": self.week, "Räume": self.rooms,
          "Maßnahmen": self.measures, "Verlauf": self.history}[self.view]()
 
@@ -93,7 +94,7 @@ class RoundsPage:
             def launch():
                 if table.tree.selection():
                     open_room(int(table.tree.selection()[0]))
-            app.button(actions, "Raum öffnen", launch, "#135f50", "#ffffff").pack(side="right")
+            app.button(actions, "Raum öffnen", launch, theme.accent, theme.on_accent).pack(side="right")
 
     def move(self, offset):
         today = date.today()
@@ -122,9 +123,9 @@ class RoundsPage:
         summary = app.card(app.content)
         summary.pack(fill="x", pady=(0, 10))
         app.text(summary, f"{len(pending)} fällige Kontrollpunkte · {len(measures)} offene Maßnahmen",
-                 15, "bold", "#ffffff").pack(anchor="w", padx=12, pady=(8, 2))
+                 15, "bold", theme.paper).pack(anchor="w", padx=12, pady=(8, 2))
         app.text(summary, "Räume mit fälligen Kontrollen dieser Woche oder offenen Maßnahmen.",
-                 10, bg="#ffffff").pack(anchor="w", padx=12, pady=(0, 8))
+                 10, bg=theme.paper).pack(anchor="w", padx=12, pady=(0, 8))
         if not counts and not open_counts:
             app.text(app.content, "Keine fälligen Kontrollen oder offenen Maßnahmen.").pack(anchor="w", pady=6)
             app.button(app.content, "Alle Räume öffnen", lambda: self.go("Räume")).pack(anchor="w")
@@ -151,7 +152,7 @@ class RoundsPage:
         def launch():
             if table.tree.selection():
                 open_room(int(table.tree.selection()[0]))
-        app.button(actions, "Raum öffnen", launch, "#135f50", "#ffffff").pack(side="right")
+        app.button(actions, "Raum öffnen", launch, theme.accent, theme.on_accent).pack(side="right")
 
     def rooms(self):
         app = self.app
@@ -202,29 +203,29 @@ class RoundsPage:
 
         surface = app.card(layout)
         surface.pack(side="left", fill="both", expand=True)
-        header = tk.Frame(surface, bg="#ffffff")
+        header = tk.Frame(surface, bg=theme.paper)
         header.pack(fill="x", padx=9, pady=7)
-        app.text(header, f'{room["hall"]} · {room["name"]}', 14, "bold", "#ffffff",
+        app.text(header, f'{room["hall"]} · {room["name"]}', 14, "bold", theme.paper,
                  wraplength=230).pack(side="left")
-        room_actions = tk.Menubutton(header, text="Raum verwalten ▾", bg="#ffffff", relief="flat", padx=5, pady=7)
+        room_actions = tk.Menubutton(header, text="Raum verwalten ▾", bg=theme.paper, relief="flat", padx=5, pady=7)
         menu = tk.Menu(room_actions, tearoff=False)
         menu.add_command(label="Raum bearbeiten", command=lambda: self.edit_room(room))
         menu.add_command(label="Raum löschen", command=lambda: self.delete(room, room=True))
         room_actions.configure(menu=menu)
         room_actions.pack(side="right")
-        footer = tk.Frame(surface, bg="#ffffff")
+        footer = tk.Frame(surface, bg=theme.paper)
         footer.pack(side="bottom", fill="x", padx=7, pady=5)
         app.button(footer, "Neuer Kontrollpunkt", self.edit_point).pack(side="left")
         selected_points = [point for point in points if point["room_id"] == self.room_id]
         active = [point for point in selected_points if point["active"]]
         if active:
             app.button(footer, "Alle in Ordnung", lambda: self.room_ok(len(active), pending)).pack(side="right")
-        canvas = tk.Canvas(surface, bg="#edf4f1", highlightthickness=0)
+        canvas = tk.Canvas(surface, bg=theme.background, highlightthickness=0)
         scrollbar = ttk.Scrollbar(surface, orient="vertical", command=canvas.yview)
         scrollbar.pack(side="right", fill="y")
         canvas.pack(fill="both", expand=True, padx=7)
         canvas.configure(yscrollcommand=scrollbar.set)
-        listing = tk.Frame(canvas, bg="#edf4f1")
+        listing = tk.Frame(canvas, bg=theme.background)
         slot = canvas.create_window(0, 0, window=listing, anchor="nw")
         canvas.bind("<Configure>", lambda event: canvas.itemconfigure(slot, width=event.width))
         listing.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
@@ -259,28 +260,28 @@ class RoundsPage:
         app = self.app
         panel = app.card(listing)
         panel.pack(fill="x", padx=5, pady=4)
-        head = tk.Frame(panel, bg="#ffffff")
+        head = tk.Frame(panel, bg=theme.paper)
         head.pack(fill="x", padx=7, pady=(5, 0))
-        app.text(head, point["name"], 12, "bold", "#ffffff", wraplength=220).pack(side="left")
+        app.text(head, point["name"], 12, "bold", theme.paper, wraplength=220).pack(side="left")
         status = "Deaktiviert" if not point["active"] else "Fällig" if planned and planned <= date.today() else ""
         if measure:
             status = f"{status} · Maßnahme offen" if status else "Maßnahme offen"
         if status:
-            app.text(head, status, 10, "bold", "#ffedcf").pack(side="right")
+            app.text(head, status, 10, "bold", theme.amber).pack(side="right")
         plan = " ".join(DAYS[int(day)] for day in point["weekdays"]) or "Ohne Prüftag"
         last = f'Zuletzt {date.fromisoformat(log["checked_on"]):%d.%m.} · {log["result"]}' if log else "Noch ungeprüft"
-        app.text(panel, f"{plan}  |  {last}", 10, bg="#ffffff", wraplength=350).pack(anchor="w", padx=7, pady=3)
+        app.text(panel, f"{plan}  |  {last}", 10, bg=theme.paper, wraplength=350).pack(anchor="w", padx=7, pady=3)
         if measure:
             app.button(panel, f'{measure["result"]} · Maßnahme öffnen',
                        lambda: self.open_measures(measure["id"])).pack(anchor="w", padx=5)
-        actions = tk.Frame(panel, bg="#ffffff")
+        actions = tk.Frame(panel, bg=theme.paper)
         actions.pack(fill="x", padx=5, pady=(0, 5))
         if point["active"]:
             ok, issue, _ = KINDS[point["kind"]]
             app.button(actions, "✓ " + ok, lambda: self.quick(point, ok, planned),
-                       "#135f50", "#ffffff").pack(side="left")
+                       theme.accent, theme.on_accent).pack(side="left")
             app.button(actions, issue, lambda: self.quick(point, issue, planned)).pack(side="left", padx=(3, 0))
-        menu_button = tk.Menubutton(actions, text="Mehr …", bg="#ffffff", relief="flat", padx=5, pady=7)
+        menu_button = tk.Menubutton(actions, text="Mehr …", bg=theme.paper, relief="flat", padx=5, pady=7)
         menu = tk.Menu(menu_button, tearoff=False)
         if point["active"]:
             menu.add_command(label="Mit Notiz / weiteres Ergebnis", command=lambda: self.check(point, planned))
@@ -563,9 +564,9 @@ class RoundsPage:
                 return
             row = measures[keys[0]]
             app.button(detail, "Als erledigt markieren", lambda: self.run(
-                lambda: self.store.close_measure(row["id"]), "Maßnahme erledigt."), "#135f50", "#ffffff").pack(side="right", padx=7, pady=6)
+                lambda: self.store.close_measure(row["id"]), "Maßnahme erledigt."), theme.accent, theme.on_accent).pack(side="right", padx=7, pady=6)
             if row["note"]:
-                app.text(detail, row["note"], bg="#ffffff", wraplength=320).pack(side="left", padx=8)
+                app.text(detail, row["note"], bg=theme.paper, wraplength=320).pack(side="left", padx=8)
         key = str(self.measure_id)
         selection = key if key in measures else next(iter(measures))
         table.tree.selection_set(selection)

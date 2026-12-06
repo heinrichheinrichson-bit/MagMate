@@ -15,9 +15,8 @@ from contacts_page import ContactsPage
 from rounds_page import RoundsPage
 from notes_page import NotesPage
 from waste_page import WastePage
-from stock_design import (StockTable, Surface, BACK as STOCK_BG, DARK as STOCK_NAV,
-                          PAPER as STOCK_CARD, EDGE as STOCK_BORDER, INK as STOCK_INK,
-                          SOFT as STOCK_MUTED, GREEN as STOCK_MINT)
+from stock_design import StockTable, Surface
+from appearance import theme, RAIL, RAIL_TEXT, RAIL_ACTIVE
 from calendar_page import CalendarPage, WEEKDAYS
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
@@ -26,9 +25,6 @@ from storage import Store, place_title
 
 RESOURCES = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("MAGMATE_DATA_DIR", Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MagMate"))
-DARK, ACTIVE, MINT = "#102b33", "#21474d", "#a9efd6"
-BG, WHITE, INK, MUTED, GREEN, LINE = "#edf4f1", "#ffffff", "#172e32", "#4a6467", "#135f50", "#d2e2dc"
-AMBER, GOLD = "#ffedcf", "#774515"
 MODULES = {
     "Arbeitsplanung": "Aufgaben terminieren und Wiederholungen organisieren.",
     "Wäscherei": "Abgabe und Rücklauf von Arbeitskleidung verfolgen.",
@@ -53,6 +49,7 @@ class MagMate(tk.Tk):
     def __init__(self, store):
         super().__init__()
         self.store = store
+        theme.dark = not store.light_appearance()
         self.calendar_page = CalendarPage(self)
         self.contacts_page = ContactsPage(self)
         self.rounds_page = RoundsPage(self)
@@ -65,7 +62,7 @@ class MagMate(tk.Tk):
         self.iconbitmap(default=str(RESOURCES / "magmate.ico"))
         self.geometry("1210x780")
         self.minsize(900, 650)
-        self.configure(background=BG)
+        self.configure(background=theme.background)
         self.current = ""
         self.notice = tk.StringVar(value="")
         self.stock_search = tk.StringVar()
@@ -85,68 +82,139 @@ class MagMate(tk.Tk):
         self.reorder_filter = tk.StringVar(value="Alle offenen")
         self.style = ttk.Style(self)
         self.style.theme_use("clam")
-        self.style.configure("TCombobox", padding=5, font=("Segoe UI", 10))
-        self.style.configure("TCheckbutton", background=BG, foreground=INK, font=("Segoe UI", 10))
-        self.style.configure("Treeview", background=WHITE, fieldbackground=WHITE,
-                             foreground=INK, borderwidth=0, rowheight=36, font=("Segoe UI", 10))
-        self.style.configure("Treeview.Heading", background="#e7f0ed", foreground=INK,
-                             padding=(7, 9), font=("Segoe UI Semibold", 10), relief="flat")
-        self.style.map("Treeview", background=[("selected", "#cef0e4")], foreground=[("selected", INK)])
-        self.style.map("Treeview.Heading", background=[("active", "#dfede7")])
+        self.apply_appearance()
 
-        self.rail = tk.Frame(self, bg=STOCK_NAV, width=154)
+        self.rail = tk.Frame(self, bg=RAIL, width=154)
         self.rail.pack(side="left", fill="y")
         self.rail.pack_propagate(False)
         self.logo = tk.PhotoImage(file=RESOURCES / "logo.png").subsample(5, 5)
-        identity = tk.Frame(self.rail, bg=STOCK_NAV)
+        identity = tk.Frame(self.rail, bg=RAIL)
         identity.pack(fill="x", padx=7, pady=(15, 11))
-        tk.Label(identity, image=self.logo, bg=DARK).pack(side="left")
-        self.text(identity, "MagMate", 13, "bold", STOCK_NAV, WHITE).pack(side="left", padx=3)
-        nav = tk.Frame(self.rail, bg=STOCK_NAV)
+        tk.Label(identity, image=self.logo, bg=RAIL).pack(side="left")
+        self.text(identity, "MagMate", 13, "bold", RAIL, RAIL_TEXT).pack(side="left", padx=3)
+        nav = tk.Frame(self.rail, bg=RAIL)
         nav.pack(fill="both", expand=True, padx=11)
         self.nav = {}
         for key in ("Übersicht", "Lager", "Besorgungsliste", "Lagerplätze", "Inventur", "Nachschub", "Bestellungen", "Buchungsverlauf", "Arbeitsplatzprofile", "Kalender", "Kontakte", "Rundgänge", "Abfallmanagement"):
             self.nav[key] = self.nav_button(nav, key)
-        self.text(nav, "IN PLANUNG", 9, "bold", DARK, "#9bc2bc").pack(anchor="w", padx=11, pady=(12, 3))
+        self.text(nav, "IN PLANUNG", 9, "bold", RAIL, "#9bc2bc").pack(anchor="w", padx=11, pady=(12, 3))
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
-        self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "● Lokal · Windows 1.33", 8, "normal", STOCK_NAV, "#a8c7c3").pack(anchor="w", padx=10, pady=(0, 12))
+        footer = tk.Frame(self.rail, bg=RAIL)
+        footer.pack(side="bottom", fill="x", before=nav)
+        settings = self.nav_button(footer, "Einstellungen")
+        self.nav["Einstellungen"] = settings
+        self.button(footer, "Datenbank sichern", self.backup, bg=RAIL_ACTIVE, fg=RAIL_TEXT).pack(fill="x", padx=12, pady=(4, 6))
+        self.text(footer, "● Lokal · Windows 1.34", 8, "normal", RAIL, "#a8c7c3").pack(anchor="w", padx=10, pady=(0, 9))
 
-        workspace = self.workspace = tk.Frame(self, bg=BG)
+        workspace = self.workspace = tk.Frame(self, bg=theme.background)
         workspace.pack(fill="both", expand=True)
-        top = self.workspace_top = tk.Frame(workspace, bg=WHITE)
+        top = self.workspace_top = tk.Frame(workspace, bg=theme.paper)
         top.pack(fill="x")
-        self.workspace_title = self.text(top, "Magazinverwaltung", 11, "bold", WHITE, MUTED)
+        self.workspace_title = self.text(top, "Magazinverwaltung", 11, "bold", theme.paper, theme.muted)
         self.workspace_title.pack(side="left", padx=23, pady=11)
-        tk.Label(top, textvariable=self.notice, bg=WHITE, fg=GREEN,
-                 font=("Segoe UI", 10)).pack(side="right", padx=23)
-        self.content = tk.Frame(workspace, bg=BG)
+        self.workspace_notice = tk.Label(top, textvariable=self.notice, bg=theme.paper, fg=theme.accent,
+                 font=("Segoe UI", 10))
+        self.workspace_notice.pack(side="right", padx=23)
+        self.content = tk.Frame(workspace, bg=theme.background)
         self.content.pack(fill="both", expand=True, padx=22, pady=17)
         self.bind("<Control-f>", self.focus_search)
         self.bind("<Control-n>", lambda _: self.edit_form("new"))
         self.show("Übersicht")
 
+    def apply_appearance(self):
+        self.configure(background=theme.background)
+        for widget_class in ("Text", "Entry", "Listbox", "Menu", "Menubutton", "Checkbutton", "Label"):
+            for option, color in (("background", theme.paper), ("foreground", theme.ink),
+                                  ("selectBackground", theme.selected), ("selectForeground", theme.ink)):
+                self.option_add(f"*{widget_class}.{option}", color)
+        for widget_class in ("Text", "Entry"):
+            self.option_add(f"*{widget_class}.insertBackground", theme.ink)
+        self.option_add("*Menu.activeBackground", theme.selected)
+        self.option_add("*Menu.activeForeground", theme.ink)
+        for widget_class in ("Menubutton", "Checkbutton"):
+            self.option_add(f"*{widget_class}.activeBackground", theme.hover)
+            self.option_add(f"*{widget_class}.activeForeground", theme.ink)
+        self.option_add("*Checkbutton.selectColor", theme.paper)
+        style = self.style
+        style.configure(".", background=theme.background, foreground=theme.ink, font=("Segoe UI", 10))
+        for name in ("TCombobox", "TEntry"):
+            style.configure(name, padding=(7, 5), fieldbackground=theme.paper, background=theme.paper,
+                            foreground=theme.ink, bordercolor=theme.line, lightcolor=theme.line,
+                            darkcolor=theme.line, arrowcolor=theme.ink, insertcolor=theme.ink)
+            style.map(name, fieldbackground=[("readonly", theme.paper), ("disabled", theme.hover)],
+                      foreground=[("disabled", theme.muted), ("readonly", theme.ink)],
+                      selectbackground=[("readonly", theme.paper)],
+                      selectforeground=[("readonly", theme.ink)])
+        style.configure("TCheckbutton", background=theme.background, foreground=theme.ink)
+        style.map("TCheckbutton", background=[("active", theme.background)],
+                  foreground=[("active", theme.ink)], indicatorcolor=[("selected", theme.accent), ("!selected", theme.paper)])
+        style.configure("Treeview", background=theme.paper, fieldbackground=theme.paper,
+                        foreground=theme.ink, borderwidth=0, rowheight=34)
+        style.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])
+        style.configure("Treeview.Heading", background=theme.hover, foreground=theme.ink,
+                        padding=(7, 8), font=("Segoe UI Semibold", 10), relief="flat")
+        style.map("Treeview", background=[("selected", theme.selected)], foreground=[("selected", theme.ink)])
+        style.map("Treeview.Heading", background=[("active", theme.selected)])
+        for direction, sides in (("Vertical", "ns"), ("Horizontal", "ew")):
+            name = f"{direction}.TScrollbar"
+            style.layout(name, [(f"{direction}.Scrollbar.trough", {
+                "sticky": sides, "children": [(f"{direction}.Scrollbar.thumb", {"sticky": "nswe", "expand": "1"})]})])
+            style.configure(name, background=theme.scrollbar, troughcolor=theme.background,
+                            bordercolor=theme.background, lightcolor=theme.scrollbar, darkcolor=theme.scrollbar, width=8)
+
+    def preferences(self):
+        self.heading("Einstellungen", "Darstellung von MagMate")
+        panel = self.card(self.content)
+        panel.pack(fill="x", pady=(0, 10))
+        self.text(panel, "Farbschema", 14, "bold").pack(anchor="w", padx=12, pady=(10, 4))
+        options = tk.Frame(panel, bg=theme.paper)
+        options.pack(fill="x", padx=12, pady=(0, 10))
+        for label, dark in (("Hell", False), ("Dunkel", True)):
+            current = theme.dark == dark
+            self.button(options, f"{label} · aktiv" if current else label,
+                        lambda selected=dark: self.set_appearance(selected),
+                        theme.accent if current else theme.paper,
+                        theme.on_accent if current else theme.ink).pack(side="left", padx=(0, 6))
+        language = self.card(self.content)
+        language.pack(fill="x")
+        self.text(language, "Sprache", 14, "bold").pack(anchor="w", padx=12, pady=(10, 3))
+        self.text(language, "Deutsch · Englisch ist geplant", fg=theme.muted).pack(anchor="w", padx=12, pady=(0, 10))
+
+    def set_appearance(self, dark):
+        self.store.save_light_appearance(not dark)
+        theme.dark = dark
+        self.apply_appearance()
+        self.workspace_top.configure(bg=theme.paper)
+        self.workspace_title.configure(bg=theme.paper, fg=theme.muted)
+        self.workspace_notice.configure(bg=theme.paper, fg=theme.accent)
+        self.render()
+
     @staticmethod
-    def text(parent, value, size=11, weight="normal", bg=BG, fg=INK, **options):
+    def text(parent, value, size=11, weight="normal", bg=None, fg=None, **options):
+        bg = parent.cget("bg") if bg is None else bg
+        fg = theme.ink if fg is None else fg
         return tk.Label(parent, text=value, font=("Segoe UI", size, weight),
                         bg=bg, fg=fg, anchor="w", justify="left", **options)
 
     @staticmethod
-    def button(parent, title, command, bg=WHITE, fg=INK):
+    def button(parent, title, command, bg=None, fg=None):
+        bg = theme.paper if bg is None else bg
+        fg = theme.ink if fg is None else fg
         return tk.Button(parent, text=title, command=command, bg=bg, fg=fg,
-                         activebackground=MINT, activeforeground=DARK, font=("Segoe UI Semibold", 10),
+                         activebackground=theme.selected, activeforeground=theme.ink, font=("Segoe UI Semibold", 10),
                          relief="flat", bd=0, cursor="hand2", padx=12, pady=7,
-                         highlightthickness=1, highlightcolor=GREEN, highlightbackground=bg, takefocus=True)
+                         highlightthickness=1, highlightcolor=theme.accent, highlightbackground=bg, takefocus=True)
 
     def nav_button(self, parent, key, compact=False):
-        control = self.button(parent, key, lambda: self.show(key), DARK, "#d0e4e2")
+        control = self.button(parent, key, lambda: self.show(key), RAIL, "#d0e4e2")
         control.configure(anchor="w", pady=3)
         control.pack(fill="x", pady=1)
         return control
 
-    def card(self, parent, bg=WHITE):
-        return tk.Frame(parent, bg=bg, highlightthickness=1, highlightbackground=LINE if bg == WHITE else bg)
+    def card(self, parent, bg=None):
+        bg = theme.paper if bg is None else bg
+        return tk.Frame(parent, bg=bg, highlightthickness=1, highlightbackground=theme.line if bg == theme.paper else bg)
 
     def show(self, page):
         self.current = page
@@ -156,20 +224,22 @@ class MagMate(tk.Tk):
     def render(self):
         if self.current == "Lager":
             self.workspace_top.pack_forget()
-            self.content.configure(bg=STOCK_BG)
-            self.workspace.configure(bg=STOCK_BG)
+            self.content.configure(bg=theme.background)
+            self.workspace.configure(bg=theme.background)
         elif not self.workspace_top.winfo_manager():
             self.workspace_top.pack(fill="x", before=self.content)
         if self.current != "Lager":
-            self.content.configure(bg=BG)
-            self.workspace.configure(bg=BG)
+            self.content.configure(bg=theme.background)
+            self.workspace.configure(bg=theme.background)
         for key, button in self.nav.items():
             selected = key == self.current or (key == "Nachschub" and self.current == "Intern auffüllen")
-            button.configure(bg="#25554a" if selected else STOCK_NAV, fg=MINT if selected else "#d0e4e2")
+            button.configure(bg=RAIL_ACTIVE if selected else RAIL, fg="#a2e3ca" if selected else RAIL_TEXT)
         for child in self.content.winfo_children():
             child.destroy()
         if self.current == "Übersicht":
             self.home()
+        elif self.current == "Einstellungen":
+            self.preferences()
         elif self.current == "Notizen & Ideen":
             self.notes_page.render()
         elif self.current in ("Lager", "Nachschub"):
@@ -200,14 +270,15 @@ class MagMate(tk.Tk):
             self.placeholder()
 
     def heading(self, title, subtitle, actions=()):
-        area = tk.Frame(self.content, bg=BG)
-        area.pack(fill="x", pady=(0, 15))
-        copy = tk.Frame(area, bg=BG)
+        area = tk.Frame(self.content, bg=theme.background)
+        area.pack(fill="x", pady=(0, 12))
+        copy = tk.Frame(area, bg=theme.background)
         copy.pack(side="left")
-        self.text(copy, title, 26, "bold").pack(anchor="w")
-        self.text(copy, subtitle, 10, fg=MUTED).pack(anchor="w", pady=(2, 0))
+        self.text(copy, title, 24, "bold").pack(anchor="w")
+        self.text(copy, subtitle, 10, fg=theme.muted).pack(anchor="w", pady=(2, 0))
         for name, command, primary in reversed(actions):
-            self.button(area, name, command, GREEN if primary else WHITE, WHITE if primary else INK).pack(side="right", padx=(7, 0))
+            self.button(area, name, command, theme.accent if primary else theme.paper,
+                        theme.on_accent if primary else theme.ink).pack(side="right", padx=(7, 0))
 
     def home(self):
         active = [row for row in self.store.variants() if not row["archived"]]
@@ -220,7 +291,7 @@ class MagMate(tk.Tk):
         self.upcoming_events()
         self.open_round_measures()
 
-        stats = tk.Frame(self.content, bg=BG)
+        stats = tk.Frame(self.content, bg=theme.background)
         stats.pack(fill="x", pady=(0, 12))
         for column, (count, label, page) in enumerate([
             (len(active), "Aktive Varianten", "Lager"),
@@ -231,13 +302,13 @@ class MagMate(tk.Tk):
             stats.grid_columnconfigure(column, weight=1, uniform="metric")
             metric = self.card(stats)
             metric.grid(row=0, column=column, sticky="nsew", padx=(0, 8 if column < 3 else 0))
-            self.text(metric, str(count), 23, "bold", WHITE, GREEN).pack(anchor="w", padx=13, pady=(5, 0))
-            self.button(metric, label, lambda name=page: self.show(name), WHITE, INK).pack(anchor="w", padx=3, pady=(0, 4))
+            self.text(metric, str(count), 23, "bold", theme.paper, theme.accent).pack(anchor="w", padx=13, pady=(5, 0))
+            self.button(metric, label, lambda name=page: self.show(name), theme.paper, theme.ink).pack(anchor="w", padx=3, pady=(0, 4))
         panel = self.card(self.content)
         panel.pack(fill="both", expand=True)
-        title = tk.Frame(panel, bg=WHITE)
+        title = tk.Frame(panel, bg=theme.paper)
         title.pack(fill="x", padx=12, pady=(7, 4))
-        self.text(title, "Nachbestellen beim Lieferanten", 15, "bold", WHITE).pack(side="left")
+        self.text(title, "Nachbestellen beim Lieferanten", 15, "bold", theme.paper).pack(side="left")
         self.button(title, "Zur Nachschubliste", lambda: self.show("Nachschub")).pack(side="right")
         if reorder:
             self.make_table(panel, [("item","Artikel / Variante",270),("ordered","Unterwegs",95),("qty","Gesamtbestand",105),
@@ -245,7 +316,7 @@ class MagMate(tk.Tk):
                 (str(row["id"]), (f'{row["name"]} · {row["label"]}', row["on_order"], row["quantity"], supplier_need(row)), "low")
                 for row in reorder], on_open=self.open_stock).pack(fill="both", expand=True, padx=10, pady=(0, 10))
         else:
-            self.text(panel, "Derzeit kein zusätzlicher Lieferantennachschub nötig.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=16, pady=8)
+            self.text(panel, "Derzeit kein zusätzlicher Lieferantennachschub nötig.", bg=theme.paper, fg=theme.muted).pack(anchor="w", padx=16, pady=8)
 
     def due_rounds(self):
         pending = self.rounds_page.pending()
@@ -256,7 +327,7 @@ class MagMate(tk.Tk):
         places = "1 Raum" if len(rooms) == 1 else f"{len(rooms)} Räumen"
         panel = self.card(self.content)
         panel.pack(fill="x", pady=(0, 9))
-        self.text(panel, f"{controls} in {places} fällig", 13, "bold", WHITE, GREEN).pack(
+        self.text(panel, f"{controls} in {places} fällig", 13, "bold", theme.paper, theme.accent).pack(
             side="left", padx=10, pady=5)
         self.button(panel, "Rundgänge öffnen", self.rounds_page.open_today).pack(
             side="right", padx=6, pady=3)
@@ -267,9 +338,9 @@ class MagMate(tk.Tk):
             return
         panel = self.card(self.content)
         panel.pack(fill="x", pady=(0, 10))
-        header = tk.Frame(panel, bg=WHITE)
+        header = tk.Frame(panel, bg=theme.paper)
         header.pack(fill="x", padx=10, pady=(4, 2))
-        self.text(header, f"Offene Maßnahmen ({len(measures)})", 14, "bold", WHITE).pack(side="left")
+        self.text(header, f"Offene Maßnahmen ({len(measures)})", 14, "bold", theme.paper).pack(side="left")
         self.button(header, "Alle Maßnahmen", self.rounds_page.open_measures).pack(side="right")
         for measure in measures[:3]:
             since = date.fromisoformat(measure["checked_on"]).strftime("%d.%m.")
@@ -285,9 +356,9 @@ class MagMate(tk.Tk):
         events = self.store.calendar_occurrences(today, max(tomorrow, sunday))
         panel = self.card(self.content)
         panel.pack(fill="x", pady=(0, 12))
-        header = tk.Frame(panel, bg=WHITE)
+        header = tk.Frame(panel, bg=theme.paper)
         header.pack(fill="x", padx=12, pady=(5, 4))
-        self.text(header, "Anstehende Termine", 15, "bold", WHITE).pack(side="left")
+        self.text(header, "Anstehende Termine", 15, "bold", theme.paper).pack(side="left")
         self.button(header, "Kalender öffnen", lambda: self.show("Kalender")).pack(side="right")
 
         def open_event(index):
@@ -298,7 +369,7 @@ class MagMate(tk.Tk):
 
         if not events:
             self.text(panel, "Für heute, morgen und den Rest der Woche steht nichts an.",
-                      bg=WHITE, fg=MUTED).pack(anchor="w", padx=12, pady=(0, 9))
+                      bg=theme.paper, fg=theme.muted).pack(anchor="w", padx=12, pady=(0, 9))
             return
         records = []
         for index, event in enumerate(events):
@@ -313,14 +384,23 @@ class MagMate(tk.Tk):
         table.pack(fill="x", padx=10, pady=(0, 8))
 
     def make_table(self, parent, columns, records, on_open=None):
-        frame = tk.Frame(parent, bg=WHITE)
+        frame = tk.Frame(parent, bg=theme.paper)
         tree = ttk.Treeview(frame, columns=[col[0] for col in columns], show="headings", selectmode="browse")
-        tree.pack(side="left", fill="both", expand=True)
+        frame.grid_rowconfigure(0, weight=1)
+        frame.grid_columnconfigure(0, weight=1)
+        tree.grid(row=0, column=0, sticky="nsew")
         vertical = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
-        vertical.pack(side="right", fill="y")
-        tree.configure(yscrollcommand=vertical.set)
-        tree.tag_configure("low", foreground=GOLD)
-        tree.tag_configure("even", background="#f6faf8")
+        vertical.grid(row=0, column=1, sticky="ns")
+
+        def scroll(first, last):
+            vertical.set(first, last)
+            if float(first) <= 0 and float(last) >= 1:
+                vertical.grid_remove()
+            else:
+                vertical.grid()
+        tree.configure(yscrollcommand=scroll)
+        tree.tag_configure("low", foreground=theme.warning)
+        tree.tag_configure("even", background=theme.stripe)
         for key, title, width in columns:
             tree.heading(key, text=title, anchor="w")
             tree.column(key, width=width, minwidth=min(width, 60), stretch=True)
@@ -368,7 +448,7 @@ class MagMate(tk.Tk):
 
     def inventory(self):
         is_reorder = self.current == "Nachschub"
-        background = BG if is_reorder else STOCK_BG
+        background = theme.background
         if is_reorder:
             self.heading("Nachschub", "Bestellvorschläge berücksichtigen Bestand und bereits bestellte Mengen.",
                          [("Intern auffüllen", lambda: self.show("Intern auffüllen"), False),
@@ -378,10 +458,10 @@ class MagMate(tk.Tk):
             titlebar.pack(fill="x", pady=(1, 12))
             titles = tk.Frame(titlebar, bg=background)
             titles.pack(side="left")
-            self.text(titles, "Lager", 24, "bold", STOCK_BG, STOCK_INK).pack(anchor="w")
-            self.text(titles, "Bestand und Lagerorte", 10, bg=STOCK_BG, fg=STOCK_MUTED).pack(anchor="w", pady=(1, 0))
-            self.button(titlebar, "Neuer Artikel", lambda: self.edit_form("new"), STOCK_MINT, STOCK_BG).pack(side="right")
-            self.button(titlebar, "QR-Etiketten", self.print_dialog, STOCK_CARD, STOCK_INK).pack(side="right", padx=(0, 6))
+            self.text(titles, "Lager", 24, "bold", theme.background, theme.ink).pack(anchor="w")
+            self.text(titles, "Bestand und Lagerorte", 10, bg=theme.background, fg=theme.muted).pack(anchor="w", pady=(1, 0))
+            self.button(titlebar, "Neuer Artikel", lambda: self.edit_form("new"), theme.accent, theme.on_accent).pack(side="right")
+            self.button(titlebar, "QR-Etiketten", self.print_dialog, theme.paper, theme.ink).pack(side="right", padx=(0, 6))
         if is_reorder:
             manual = tk.Frame(self.content, bg=background)
             manual.pack(fill="x", pady=(0, 8))
@@ -403,22 +483,21 @@ class MagMate(tk.Tk):
             search_group.grid(row=0, column=0, sticky="ew", padx=(0, 10))
             category_group = tk.Frame(bar, bg=background)
             category_group.grid(row=0, column=1, sticky="ew")
-            self.text(search_group, "Artikel suchen", 10, "bold", STOCK_BG, STOCK_INK).pack(anchor="w", pady=(0, 4))
-            self.text(category_group, "Kategorie", 10, "bold", STOCK_BG, STOCK_INK).pack(anchor="w", pady=(0, 4))
+            self.text(search_group, "Artikel suchen", 10, "bold", theme.background, theme.ink).pack(anchor="w", pady=(0, 4))
+            self.text(category_group, "Kategorie", 10, "bold", theme.background, theme.ink).pack(anchor="w", pady=(0, 4))
             search_surface = Surface(search_group, padding=6, radius=8)
             search_surface.configure(height=38)
             search_surface.pack(fill="x")
             search_group = search_surface.inner
-            self.style.configure("Stock.TCombobox", fieldbackground=STOCK_CARD, background=STOCK_CARD,
-                                 bordercolor=STOCK_BORDER, lightcolor=STOCK_BORDER, darkcolor=STOCK_BORDER,
-                                 arrowcolor=STOCK_INK, padding=(7, 7))
-            self.style.map("Stock.TCombobox", fieldbackground=[("readonly", STOCK_CARD)],
-                           foreground=[("readonly", STOCK_INK)], selectbackground=[("readonly", STOCK_CARD)],
-                           selectforeground=[("readonly", STOCK_INK)])
+            self.style.configure("Stock.TCombobox", fieldbackground=theme.paper, background=theme.paper,
+                                 bordercolor=theme.line, lightcolor=theme.line, darkcolor=theme.line,
+                                 arrowcolor=theme.ink, padding=(7, 7))
+            self.style.map("Stock.TCombobox", fieldbackground=[("readonly", theme.paper)],
+                           foreground=[("readonly", theme.ink)], selectbackground=[("readonly", theme.paper)],
+                           selectforeground=[("readonly", theme.ink)])
         self.search_box = tk.Entry(search_group, textvariable=self.stock_search, font=("Segoe UI", 11), relief="flat",
-            highlightthickness=1 if is_reorder else 0, highlightbackground=LINE, highlightcolor=GREEN,
-            bg=WHITE if is_reorder else STOCK_CARD, fg=INK if is_reorder else STOCK_INK,
-            insertbackground=INK if is_reorder else STOCK_INK)
+            highlightthickness=1 if is_reorder else 0, highlightbackground=theme.line, highlightcolor=theme.accent,
+            bg=theme.paper, fg=theme.ink, insertbackground=theme.ink)
         if is_reorder:
             self.search_box.pack(side="left", fill="x", expand=True, ipady=5)
         else:
@@ -434,15 +513,15 @@ class MagMate(tk.Tk):
         if not is_reorder:
             extras = tk.Frame(self.content, bg=background)
             extras.pack(side="bottom", fill="x")
-            self.style.configure("Stock.TCheckbutton", background=STOCK_BG, foreground=STOCK_MUTED)
-            self.style.map("Stock.TCheckbutton", background=[("active", STOCK_BG)],
-                           foreground=[("active", STOCK_INK)])
+            self.style.configure("Stock.TCheckbutton", background=theme.background, foreground=theme.muted)
+            self.style.map("Stock.TCheckbutton", background=[("active", theme.background)],
+                           foreground=[("active", theme.ink)])
             ttk.Checkbutton(extras, text="Archiv anzeigen", variable=self.stock_archive, style="Stock.TCheckbutton",
                             command=self.update_stock_table).pack(side="left", padx=(0, 5), pady=4)
             if self.stock_model is not None:
-                self.button(extras, "Alle Modelle", self.clear_model, STOCK_BG, STOCK_MINT).pack(side="left", padx=(7, 0))
+                self.button(extras, "Alle Modelle", self.clear_model, theme.background, theme.accent).pack(side="left", padx=(7, 0))
             details_button = self.button(extras, "Gesamtübersicht" if self.stock_details else "Artikeldetails",
-                                         self.toggle_stock_details, STOCK_BG, STOCK_MINT)
+                                         self.toggle_stock_details, theme.background, theme.accent)
             details_button.configure(pady=4, padx=5)
             details_button.pack(side="right")
         self.search_box.bind("<KeyRelease>", lambda _: self.update_stock_table())
@@ -453,8 +532,8 @@ class MagMate(tk.Tk):
             booking_surface.pack(side="bottom", fill="x", pady=(10, 5))
             self.stock_action_bar = booking_surface.inner
             _, surface = self.stock_surface(self.content)
-            content = tk.Frame(surface, bg=STOCK_CARD)
-            shell = tk.Frame(content, bg=STOCK_CARD)
+            content = tk.Frame(surface, bg=theme.paper)
+            shell = tk.Frame(content, bg=theme.paper)
         else:
             content = tk.Frame(self.content, bg=background)
             shell = self.card(content)
@@ -486,12 +565,12 @@ class MagMate(tk.Tk):
             detail_panel.grid(row=0, column=1, sticky="ns", padx=(10, 0))
         detail_panel.configure(width=246)
         detail_panel.pack_propagate(False)
-        self.detail_canvas = tk.Canvas(detail_panel, bg=WHITE, bd=0, highlightthickness=0)
+        self.detail_canvas = tk.Canvas(detail_panel, bg=theme.paper, bd=0, highlightthickness=0)
         detail_scroll = ttk.Scrollbar(detail_panel, orient="vertical", command=self.detail_canvas.yview)
         detail_scroll.pack(side="right", fill="y")
         self.detail_canvas.pack(side="left", fill="both", expand=True)
         self.detail_canvas.configure(yscrollcommand=detail_scroll.set)
-        self.detail = tk.Frame(self.detail_canvas, bg=WHITE)
+        self.detail = tk.Frame(self.detail_canvas, bg=theme.paper)
         detail_window = self.detail_canvas.create_window(0, 0, anchor="nw", window=self.detail)
         self.detail_canvas.bind("<Configure>", lambda event: self.detail_canvas.itemconfigure(detail_window, width=event.width))
         self.detail.bind("<Configure>", lambda _: self.detail_canvas.configure(scrollregion=self.detail_canvas.bbox("all")))
@@ -499,9 +578,9 @@ class MagMate(tk.Tk):
         self.stock_count = tk.StringVar()
         statusbar = tk.Frame(self.content, bg=background)
         statusbar.pack(fill="x", pady=(5, 0))
-        tk.Label(statusbar, textvariable=self.stock_count, bg=background, fg=MUTED if is_reorder else STOCK_MUTED, font=("Segoe UI", 9)).pack(side="left")
+        tk.Label(statusbar, textvariable=self.stock_count, bg=background, fg=theme.muted, font=("Segoe UI", 9)).pack(side="left")
         if not is_reorder:
-            tk.Label(statusbar, textvariable=self.notice, bg=background, fg=STOCK_MINT,
+            tk.Label(statusbar, textvariable=self.notice, bg=background, fg=theme.accent,
                      font=("Segoe UI", 9)).pack(side="right")
         self.update_stock_table()
 
@@ -634,27 +713,27 @@ class MagMate(tk.Tk):
         bar = self.stock_action_bar
         for child in bar.winfo_children():
             child.destroy()
-        summary = tk.Frame(bar, bg=STOCK_CARD)
+        summary = tk.Frame(bar, bg=theme.paper)
         summary.pack(side="left", padx=(10, 15), pady=9)
         if item is None:
-            self.text(summary, "Kein passender Artikel ausgewählt.", bg=STOCK_CARD, fg=STOCK_MUTED).pack(anchor="w")
+            self.text(summary, "Kein passender Artikel ausgewählt.", bg=theme.paper, fg=theme.muted).pack(anchor="w")
             return
-        self.text(summary, f'{item["name"]} · {item["label"]}', 12, "bold", STOCK_CARD, STOCK_INK,
+        self.text(summary, f'{item["name"]} · {item["label"]}', 12, "bold", theme.paper, theme.ink,
                   wraplength=310).pack(anchor="w")
         place = next((p for p in self.store.locations(item["id"]) if p["id"] == place_id), None)
         caption = f'{self.place_display(place)} · {place["quantity"]} hier' if place else "Noch kein Lagerort zugeordnet"
-        self.text(summary, caption, 10, bg=STOCK_CARD, fg=STOCK_MUTED, wraplength=310).pack(anchor="w")
-        actions = tk.Frame(bar, bg=STOCK_CARD)
+        self.text(summary, caption, 10, bg=theme.paper, fg=theme.muted, wraplength=310).pack(anchor="w")
+        actions = tk.Frame(bar, bg=theme.paper)
         actions.pack(side="right", padx=(0, 10), pady=6)
         if item["archived"]:
-            self.text(actions, "Archiviert", bg=STOCK_CARD, fg=STOCK_MUTED).pack()
+            self.text(actions, "Archiviert", bg=theme.paper, fg=theme.muted).pack()
             return
         take = self.button(actions, "Entnahme", lambda: self.booking(item, "Entnahme", fixed_place=place_id),
-                           STOCK_MINT, STOCK_BG)
+                           theme.accent, theme.on_accent)
         take.pack(side="left", padx=(0, 5))
         if not place or not place["quantity"]:
             take.configure(state="disabled")
-        self.button(actions, "Zugang", lambda: self.booking(item, "Zugang", fixed_place=place_id), STOCK_CARD, STOCK_INK).pack(side="left")
+        self.button(actions, "Zugang", lambda: self.booking(item, "Zugang", fixed_place=place_id), theme.paper, theme.ink).pack(side="left")
 
     def stock_selection(self, _=None):
         selection = self.stock_tree.selection()
@@ -670,16 +749,16 @@ class MagMate(tk.Tk):
         for child in self.detail.winfo_children():
             child.destroy()
         if row is None:
-            self.text(self.detail, "Keine Variante ausgewählt", bg=WHITE, fg=MUTED).pack(anchor="w", padx=11, pady=12)
+            self.text(self.detail, "Keine Variante ausgewählt", bg=theme.paper, fg=theme.muted).pack(anchor="w", padx=11, pady=12)
             return
-        header = self.text(self.detail, row["name"], 16, "bold", WHITE, wraplength=199)
+        header = self.text(self.detail, row["name"], 16, "bold", theme.paper, wraplength=199)
         header.pack(fill="x", padx=12, pady=(12, 2))
-        self.text(self.detail, f'{row["label"]}  ·  {row["category"]}', 10, bg=WHITE, fg=MUTED, wraplength=199).pack(fill="x", padx=12)
+        self.text(self.detail, f'{row["label"]}  ·  {row["category"]}', 10, bg=theme.paper, fg=theme.muted, wraplength=199).pack(fill="x", padx=12)
         for title, key in (("Gesamtbestand", "quantity"), ("Nachbestellen ab", "threshold"), ("Auffüllziel", "target")):
-            line = tk.Frame(self.detail, bg=WHITE)
+            line = tk.Frame(self.detail, bg=theme.paper)
             line.pack(fill="x", padx=12, pady=(4, 0))
-            self.text(line, title, 10, bg=WHITE, fg=MUTED).pack(side="left")
-            self.text(line, str(row[key]), 12, "bold", WHITE, GREEN).pack(side="right")
+            self.text(line, title, 10, bg=theme.paper, fg=theme.muted).pack(side="left")
+            self.text(line, str(row[key]), 12, "bold", theme.paper, theme.accent).pack(side="right")
         proposed = supplier_need(row)
         if row["archived"]:
             status = "Archiviert"
@@ -689,22 +768,22 @@ class MagMate(tk.Tk):
             status = f'Bestellt · {row["on_order"]} unterwegs'
         else:
             status = "Bestand in Ordnung"
-        self.text(self.detail, status, 10, "bold", AMBER if proposed else "#e3f3eb", GOLD if proposed else GREEN,
+        self.text(self.detail, status, 10, "bold", theme.amber if proposed else theme.success, theme.warning if proposed else theme.accent,
                   padx=7, pady=4).pack(fill="x", padx=12, pady=7)
         if proposed and row["on_order"]:
-            self.text(self.detail, f'{row["on_order"]} bereits unterwegs', 9, bg=WHITE, fg=MUTED).pack(anchor="w", padx=12)
-        self.text(self.detail, f'Artikelcode {row["code"]}', 9, bg=WHITE, fg=MUTED).pack(fill="x", padx=12, pady=(0, 5))
-        self.text(self.detail, "Bestand je Lagerplatz", 11, "bold", WHITE).pack(anchor="w", padx=12, pady=(10, 3))
+            self.text(self.detail, f'{row["on_order"]} bereits unterwegs', 9, bg=theme.paper, fg=theme.muted).pack(anchor="w", padx=12)
+        self.text(self.detail, f'Artikelcode {row["code"]}', 9, bg=theme.paper, fg=theme.muted).pack(fill="x", padx=12, pady=(0, 5))
+        self.text(self.detail, "Bestand je Lagerplatz", 11, "bold", theme.paper).pack(anchor="w", padx=12, pady=(10, 3))
         for place in self.store.locations(row["id"]):
             place_text = f'{self.place_display(place)}  |  {place["quantity"]}'
             if place["threshold"] is not None and place["role"] == "Ausgabeplatz":
                 place_text += f'\nAuffüllen ab {place["threshold"]} · Auffüllziel {place["target"]}'
-            self.text(self.detail, place_text, 9, bg=WHITE, fg=MUTED, wraplength=197).pack(anchor="w", padx=12, pady=3)
+            self.text(self.detail, place_text, 9, bg=theme.paper, fg=theme.muted, wraplength=197).pack(anchor="w", padx=12, pady=3)
 
 
         def action(label, command, primary=False):
-            self.button(self.detail, label, command, GREEN if primary else "#eff5f2",
-                        WHITE if primary else INK).pack(fill="x", padx=12, pady=(0, 3))
+            self.button(self.detail, label, command, theme.accent if primary else theme.hover,
+                        theme.on_accent if primary else theme.ink).pack(fill="x", padx=12, pady=(0, 3))
         if not row["archived"]:
             if self.current == "Nachschub" or proposed:
                 action("Bestellposition erfassen", lambda: self.order_form(row), self.current == "Nachschub")
@@ -712,12 +791,12 @@ class MagMate(tk.Tk):
                 if row["on_order"]:
                     action("Bestellungen öffnen", lambda: self.show("Bestellungen"))
                 return
-            pair = tk.Frame(self.detail, bg=WHITE)
+            pair = tk.Frame(self.detail, bg=theme.paper)
             pair.pack(fill="x", padx=12, pady=(0, 3))
             for i, kind in enumerate(("Entnahme", "Zugang")):
                 pair.grid_columnconfigure(i, weight=1)
-                self.button(pair, kind, lambda k=kind: self.booking(row, k), GREEN if i == 0 else "#eff5f2",
-                            WHITE if i == 0 else INK).grid(row=0, column=i, sticky="ew", padx=(0, 4 if i == 0 else 0))
+                self.button(pair, kind, lambda k=kind: self.booking(row, k), theme.accent if i == 0 else theme.hover,
+                            theme.on_accent if i == 0 else theme.ink).grid(row=0, column=i, sticky="ew", padx=(0, 4 if i == 0 else 0))
             action("Umbuchen", lambda: self.transfer_form(row), True)
             if any(p["role"] == "Ausgabeplatz" for p in self.store.places()):
                 action("Vorrat am Ausgabeplatz", lambda: self.limits_form(row))
@@ -749,8 +828,8 @@ class MagMate(tk.Tk):
         self.heading("Buchungsverlauf", "Bestandsbewegungen und Umbuchungen zwischen Lagerplätzen.")
         search = tk.StringVar()
         entry = tk.Entry(self.content, textvariable=search, font=("Segoe UI", 11), relief="flat",
-                         highlightthickness=1, highlightbackground=LINE, highlightcolor=GREEN)
-        self.text(self.content, "Nach Artikel, Code oder Buchungsart suchen", 10, fg=MUTED).pack(anchor="w", pady=(0, 4))
+                         highlightthickness=1, highlightbackground=theme.line, highlightcolor=theme.accent)
+        self.text(self.content, "Nach Artikel, Code oder Buchungsart suchen", 10, fg=theme.muted).pack(anchor="w", pady=(0, 4))
         entry.pack(fill="x", ipady=5, pady=(0, 8))
         table = self.make_table(self.content, [("date","Zeitpunkt",135),("item","Artikel / Variante",185),
             ("type","Buchung",105),("amount","Menge",56),("balance","Gesamt",55),("route","Lagerplatz / Weg",142),("note","Notiz",100)], ())
@@ -773,7 +852,7 @@ class MagMate(tk.Tk):
         self.heading("Lagerplätze", "Räume, Regale, Kästen und andere Lagerorte.",
                      [("Neuer Lagerplatz", lambda: self.place_form(), True)])
         places = {place["id"]: place for place in self.store.places()}
-        actions = tk.Frame(self.content, bg=BG)
+        actions = tk.Frame(self.content, bg=theme.background)
         actions.pack(fill="x", pady=(0, 6))
         self.button(actions, "Alle Platzetiketten als PDF",
                     lambda: self.labels([], list(places.values()))).pack(side="right")
@@ -793,20 +872,20 @@ class MagMate(tk.Tk):
                 child.destroy()
             selected = table.tree.selection()
             if not selected:
-                self.text(panel, "Wähle einen Lagerplatz.", bg=WHITE).pack(anchor="w", padx=12, pady=10)
+                self.text(panel, "Wähle einen Lagerplatz.", bg=theme.paper).pack(anchor="w", padx=12, pady=10)
                 return
             place = places[int(selected[0])]
             self.selected_place = place["id"]
-            header = tk.Frame(panel, bg=WHITE)
+            header = tk.Frame(panel, bg=theme.paper)
             header.pack(fill="x", padx=9, pady=6)
             display = self.place_display(place)
-            self.text(header, display, 12, "bold", WHITE, wraplength=335).pack(side="left")
+            self.text(header, display, 12, "bold", theme.paper, wraplength=335).pack(side="left")
             self.button(header, "Bearbeiten", lambda: self.place_form(place)).pack(side="right")
             self.button(header, "Platzetikett", lambda: self.labels([], [place])).pack(side="right")
             self.button(header, "Inventur", lambda: self.open_inventory_count(place["id"])).pack(side="right")
             records = self.store.contents(place["id"])
             if not records:
-                self.text(panel, "Dieser Platz ist leer.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=12, pady=7)
+                self.text(panel, "Dieser Platz ist leer.", bg=theme.paper, fg=theme.muted).pack(anchor="w", padx=12, pady=7)
                 return
             self.make_table(panel, [("item", "Artikel / Variante", 210), ("qty", "Menge hier", 100)],
                 [(str(row["id"]), (f'{row["name"]} · {row["label"]}', row["quantity"]), "") for row in records],
@@ -857,7 +936,7 @@ class MagMate(tk.Tk):
         needs = self.store.internal_needs()
         if not needs:
             self.text(self.content, "Für keinen Ausgabeplatz wird derzeit Auffüllen vorgeschlagen.",
-                      fg=MUTED).pack(anchor="w")
+                      fg=theme.muted).pack(anchor="w")
             return
 
         def open_transfer(key):
@@ -881,16 +960,16 @@ class MagMate(tk.Tk):
             selected = table.tree.selection()
             if selected:
                 open_transfer(int(selected[0]))
-        footer = tk.Frame(self.content, bg=BG)
+        footer = tk.Frame(self.content, bg=theme.background)
         footer.pack(fill="x", pady=(8, 0))
-        self.button(footer, "Auswahl umbuchen", selected_transfer, GREEN, WHITE).pack(side="right")
+        self.button(footer, "Auswahl umbuchen", selected_transfer, theme.accent, theme.on_accent).pack(side="right")
 
 
     def orders_page(self):
         self.heading("Bestellungen", "Spaltenüberschrift anklicken, um die Liste zu sortieren.",
                      [("Lagerartikel erfassen", self.order_form, False),
                       ("Freitext erfassen", lambda: self.order_form(manual=True), True)])
-        filters = tk.Frame(self.content, bg=BG)
+        filters = tk.Frame(self.content, bg=theme.background)
         filters.pack(fill="x", pady=(0, 9))
         self.text(filters, "Anzeigen").pack(side="left", padx=(0, 7))
         status = ttk.Combobox(filters, state="readonly", values=("Offen", "Alle Positionen"), width=17)
@@ -918,11 +997,11 @@ class MagMate(tk.Tk):
                 child.destroy()
             selected = table.tree.selection()
             if not selected:
-                self.text(detail, "Keine passenden Bestellpositionen.", bg=WHITE, fg=MUTED).pack(anchor="w", padx=10, pady=9)
+                self.text(detail, "Keine passenden Bestellpositionen.", bg=theme.paper, fg=theme.muted).pack(anchor="w", padx=10, pady=9)
                 return
             row = rows[selected[0]]
             self.selected_order = row["id"]
-            actions = tk.Frame(detail, bg=WHITE)
+            actions = tk.Frame(detail, bg=theme.paper)
             if is_open(row):
                 actions.pack(side="right", padx=8, pady=6)
                 related = [item for item in rows.values() if is_open(item) and row["reference"]
@@ -930,17 +1009,17 @@ class MagMate(tk.Tk):
                            and item["reference"].casefold() == row["reference"].casefold()]
                 if len(related) > 1:
                     self.button(actions, f"Lieferung buchen ({len(related)})",
-                                lambda: open_delivery(self, related), GREEN, WHITE).pack(side="left", padx=4)
+                                lambda: open_delivery(self, related), theme.accent, theme.on_accent).pack(side="left", padx=4)
                 else:
                     label = "Lieferung erfassen" if row["variant_id"] is None else "Wareneingang buchen"
-                    self.button(actions, label, lambda: self.receive_form(row), GREEN, WHITE).pack(side="left", padx=4)
+                    self.button(actions, label, lambda: self.receive_form(row), theme.accent, theme.on_accent).pack(side="left", padx=4)
                 self.button(actions, "Rest stornieren", lambda: self.cancel_order(row)).pack(side="left")
             ordered = datetime.fromisoformat(row["ordered_at"]).astimezone()
             caption = f'Position Nr. {row["id"]} · Bestellt am {ordered:%d.%m.%Y}'
-            self.text(detail, caption, 10, "bold", WHITE).pack(anchor="w", padx=10, pady=(6, 1))
+            self.text(detail, caption, 10, "bold", theme.paper).pack(anchor="w", padx=10, pady=(6, 1))
             remainder = f'{row["quantity"]-row["received"]} storniert' if row["cancelled"] else f'{row["quantity"]-row["received"]} offen'
             self.text(detail, f'{row["quantity"]} bestellt · {row["received"]} geliefert · {remainder}',
-                      10, bg=WHITE, fg=MUTED).pack(anchor="w", padx=10, pady=(0, 6))
+                      10, bg=theme.paper, fg=theme.muted).pack(anchor="w", padx=10, pady=(0, 6))
 
         def refill(_=None):
             records = []
@@ -1101,7 +1180,7 @@ class MagMate(tk.Tk):
         self.heading(self.current, "Geplantes Modul")
         panel = self.card(self.content)
         panel.pack(fill="x")
-        self.text(panel, MODULES[self.current], 16, "bold", WHITE, wraplength=650).pack(anchor="w", padx=16, pady=18)
+        self.text(panel, MODULES[self.current], 16, "bold", theme.paper, wraplength=650).pack(anchor="w", padx=16, pady=18)
 
     def dialog(self, title, description, save_name, callback):
         window = tk.Toplevel(self)
@@ -1109,17 +1188,17 @@ class MagMate(tk.Tk):
         window.title(title)
         window.transient(self)
         window.resizable(False, False)
-        window.configure(bg=BG)
-        form = tk.Frame(window, bg=BG, padx=23, pady=17)
+        window.configure(bg=theme.background)
+        form = tk.Frame(window, bg=theme.background, padx=23, pady=17)
         form.pack(fill="both", expand=True)
         self.text(form, title, 22, "bold").pack(anchor="w")
-        self.text(form, description, 10, fg=MUTED, wraplength=470).pack(anchor="w", pady=(3, 12))
-        fields = tk.Frame(form, bg=BG)
+        self.text(form, description, 10, fg=theme.muted, wraplength=470).pack(anchor="w", pady=(3, 12))
+        fields = tk.Frame(form, bg=theme.background)
         fields.pack(fill="x")
         error = tk.StringVar()
-        tk.Label(form, textvariable=error, bg=BG, fg="#a13036", justify="left",
+        tk.Label(form, textvariable=error, bg=theme.background, fg=theme.error, justify="left",
                  wraplength=470, font=("Segoe UI", 10)).pack(anchor="w", pady=(5, 1))
-        actions = tk.Frame(form, bg=BG)
+        actions = tk.Frame(form, bg=theme.background)
         actions.pack(fill="x", pady=(4, 0))
 
         def save():
@@ -1130,7 +1209,7 @@ class MagMate(tk.Tk):
                 return
             window.destroy()
 
-        self.button(actions, save_name, save, GREEN, WHITE).pack(side="right")
+        self.button(actions, save_name, save, theme.accent, theme.on_accent).pack(side="right")
         self.button(actions, "Abbrechen", window.destroy).pack(side="right", padx=7)
         window.bind("<Escape>", lambda _: window.destroy())
         window.bind("<Return>", lambda _: save())
@@ -1146,7 +1225,7 @@ class MagMate(tk.Tk):
         variable = tk.StringVar(value=value)
         if options is None:
             entry = tk.Entry(form, textvariable=variable, width=23, font=("Segoe UI", 11),
-                             relief="flat", highlightthickness=1, highlightbackground=LINE, highlightcolor=GREEN)
+                             relief="flat", highlightthickness=1, highlightbackground=theme.line, highlightcolor=theme.accent)
         else:
             entry = ttk.Combobox(form, textvariable=variable, values=options)
         entry.grid(row=row*2+1, column=column, columnspan=span, sticky="ew", ipady=3, pady=(0, 5),
@@ -1212,7 +1291,7 @@ class MagMate(tk.Tk):
         minimum, _ = self.field(form, "Nachbestellen ab", str(item.get("threshold", 4)), row=row+2, column=0, span=1)
         target, _ = self.field(form, "Auffüllziel", str(item.get("target", 12)), row=row+2, column=1, span=1)
         self.text(form, "Für den Bestellvorschlag zählen Lagerbestand und offene Bestellmenge zusammen.",
-                  size=10, fg=MUTED, wraplength=420).grid(
+                  size=10, fg=theme.muted, wraplength=420).grid(
                       row=(row+3)*2, columnspan=2, sticky="w", pady=(1, 4))
         if not editing:
             start, _ = self.field(form, "Anfangsbestand je Variante", "0", row=row+4)

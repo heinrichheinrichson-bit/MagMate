@@ -3,6 +3,7 @@ from calendar import Calendar
 from collections import Counter
 from datetime import date, datetime
 import sqlite3
+from appearance import theme
 import tkinter as tk
 from tkinter import messagebox
 
@@ -53,11 +54,11 @@ class CalendarPage:
         area.grid_rowconfigure(0, weight=1)
         month_panel = app.card(area)
         month_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
-        grid = tk.Frame(month_panel, bg="#ffffff", padx=7, pady=7)
+        grid = tk.Frame(month_panel, bg=theme.paper, padx=7, pady=7)
         grid.pack(fill="both", expand=True)
         for col, name in enumerate(("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")):
             grid.grid_columnconfigure(col, weight=1, uniform="day")
-            app.text(grid, name, 10, "bold", "#ffffff").grid(row=0, column=col, pady=(0, 5))
+            app.text(grid, name, 10, "bold", theme.paper).grid(row=0, column=col, pady=(0, 5))
         weeks = Calendar().monthdayscalendar(self.day.year, self.day.month)
         today = date.today()
         for line, week in enumerate(weeks, 1):
@@ -67,10 +68,10 @@ class CalendarPage:
                     continue
                 day = self.day.replace(day=number)
                 count = counts[day.isoformat()]
-                fill = "#135f50" if day == self.day else "#dcefe7" if count or day == today else "#f4f8f6"
+                fill = theme.accent if day == self.day else theme.hover if count or day == today else theme.stripe
                 caption = f"{number} ·" if count else str(number)
                 tile = app.button(grid, caption, lambda selected=day: self.choose(selected),
-                                  fill, "#ffffff" if day == self.day else "#172e32")
+                                  fill, theme.on_accent if day == self.day else theme.ink)
                 tile.configure(padx=0, pady=3)
                 tile.grid(row=line, column=col, sticky="nsew", padx=2, pady=2)
 
@@ -82,17 +83,17 @@ class CalendarPage:
         app = self.app
         day_label = self.day.strftime("%d.%m.%Y")
         title = f"Heute · {day_label}" if self.day == date.today() else day_label
-        app.text(panel, title, 15, "bold", "#ffffff").pack(anchor="w", padx=9, pady=(8, 4))
+        app.text(panel, title, 15, "bold", theme.paper).pack(anchor="w", padx=9, pady=(8, 4))
         if not events:
-            app.text(panel, "Keine Termine für diesen Tag.", bg="#ffffff").pack(anchor="w", padx=9, pady=4)
+            app.text(panel, "Keine Termine für diesen Tag.", bg=theme.paper).pack(anchor="w", padx=9, pady=4)
             return
         data = {str(row["id"]): row for row in events}
         table = app.make_table(panel, [("time", "Beginn", 73), ("title", "Termin", 175)],
             [(key, (row["time"] or "Ganztägig", row["title"]), "") for key, row in data.items()],
             on_open=lambda key: self.edit(data[str(key)]))
-        actions = tk.Frame(panel, bg="#ffffff")
+        actions = tk.Frame(panel, bg=theme.paper)
         actions.pack(side="bottom", fill="x", padx=7, pady=7)
-        details = app.text(panel, "", bg="#ffffff", wraplength=250)
+        details = app.text(panel, "", bg=theme.paper, wraplength=250)
         details.pack(side="bottom", fill="x", padx=9, pady=4)
         table.pack(fill="both", expand=True, padx=7)
 

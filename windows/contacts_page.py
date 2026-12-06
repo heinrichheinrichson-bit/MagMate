@@ -1,6 +1,7 @@
 """Local contacts and Windows email integration."""
 import os
 import sqlite3
+from appearance import theme
 import tkinter as tk
 from tkinter import messagebox, ttk
 from urllib.parse import quote
@@ -37,19 +38,19 @@ class ContactsPage:
             keys = table.tree.selection()
             if not keys:
                 message = "Keine passenden Kontakte." if rows else "Lege deinen ersten Kontakt an."
-                app.text(details, message, bg="#ffffff").pack(anchor="w", padx=10, pady=8)
+                app.text(details, message, bg=theme.paper).pack(anchor="w", padx=10, pady=8)
                 return
             self.selected = keys[0]
             row = rows[self.selected]
-            info = tk.Frame(details, bg="#ffffff")
+            info = tk.Frame(details, bg=theme.paper)
             info.pack(fill="x", padx=10, pady=(5, 2))
             if row["email"]:
                 app.button(info, row["email"], lambda: self.open_email(row["email"]),
-                           "#ffffff", "#135f50").pack(side="left")
+                           theme.paper, theme.accent).pack(side="left")
                 app.button(info, "E-Mail kopieren", lambda: self.copy(row["email"], "E-Mail-Adresse")).pack(side="left", padx=4)
             if row["phone"]:
                 app.button(info, "Telefon kopieren", lambda: self.copy(row["phone"], "Telefonnummer")).pack(side="left")
-            actions = tk.Frame(details, bg="#ffffff")
+            actions = tk.Frame(details, bg=theme.paper)
             actions.pack(side="bottom", fill="x", padx=10, pady=(3, 6))
             app.button(actions, "Bearbeiten", lambda: self.edit(row)).pack(side="left")
             app.button(actions, "Löschen", lambda: self.delete(row)).pack(side="right")

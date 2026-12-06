@@ -1,6 +1,7 @@
 """Gather requests and group outstanding quantities into one picking round."""
 from html import escape
 import sqlite3
+from appearance import theme
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -28,8 +29,8 @@ class PickList:
         bar.pack(fill="x", pady=(0, 9))
         for name in ("Erfassen", "Holgang planen", "Holansicht"):
             app.button(bar, name, lambda label=name: self.switch(label),
-                       "#135f50" if name == self.view else "#ffffff",
-                       "#ffffff" if name == self.view else "#172e32").pack(side="left", padx=(0, 5))
+                       theme.accent if name == self.view else theme.paper,
+                       theme.on_accent if name == self.view else theme.ink).pack(side="left", padx=(0, 5))
         if self.view == "Holansicht":
             groups = self.store.pick_groups()
             app.button(bar, "Holliste als PDF", lambda: self.print_list(groups)).pack(side="right")
@@ -78,16 +79,16 @@ class PickList:
         workplace, selector = app.field(form, "Arbeitsplatz", options=list(profiles), row=1)
         selector.configure(state="readonly")
         status = tk.StringVar(value="Wähle den Arbeitsplatz für die Erstausstattung.")
-        tk.Label(form, textvariable=status, bg=form.cget("bg"), fg="#4a6467", anchor="w").grid(
+        tk.Label(form, textvariable=status, bg=form.cget("bg"), fg=theme.muted, anchor="w").grid(
             row=4, columnspan=2, sticky="ew", pady=(3, 0))
-        wrapper = tk.Frame(form, bg="#ffffff")
+        wrapper = tk.Frame(form, bg=theme.paper)
         wrapper.grid(row=5, columnspan=2, sticky="ew", pady=(6, 2))
-        canvas = tk.Canvas(wrapper, bg="#ffffff", height=205, width=440, bd=0, highlightthickness=0)
+        canvas = tk.Canvas(wrapper, bg=theme.paper, height=205, width=440, bd=0, highlightthickness=0)
         scroll = ttk.Scrollbar(wrapper, orient="vertical", command=canvas.yview)
         scroll.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
         canvas.configure(yscrollcommand=scroll.set)
-        listing = tk.Frame(canvas, bg="#ffffff", padx=6)
+        listing = tk.Frame(canvas, bg=theme.paper, padx=6)
         target = canvas.create_window(0, 0, window=listing, anchor="nw")
         canvas.bind("<Configure>", lambda event: canvas.itemconfigure(target, width=event.width))
         listing.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
@@ -108,18 +109,18 @@ class PickList:
             else:
                 status.set(f'{len(equipment)} Artikel aus dem Arbeitsplatzprofil')
             if not equipment:
-                app.text(listing, "Diesem Arbeitsplatz sind noch keine Artikel zugeordnet.", bg="#ffffff").grid(
+                app.text(listing, "Diesem Arbeitsplatz sind noch keine Artikel zugeordnet.", bg=theme.paper).grid(
                     row=0, columnspan=3, sticky="w", pady=8)
                 return
             for index, item in enumerate(equipment, 1):
                 if index == 1:
                     for column, title in enumerate(("Artikel", "Größe / Variante", "Menge")):
-                        app.text(listing, title, 9, "bold", "#ffffff").grid(row=0, column=column, sticky="w", padx=3)
+                        app.text(listing, title, 9, "bold", theme.paper).grid(row=0, column=column, sticky="w", padx=3)
                 roles = " · ".join(label for label, key in (("Ausgabe", "issue"), ("Tragepflicht", "wear")) if item[key])
                 sizes = {row["label"]: row["id"] for row in variants
                          if row["product_id"] == item["id"] and not row["archived"]}
                 caption = item["name"] + "\n" + (roles if sizes else "Keine aktive Variante")
-                label = app.text(listing, caption, 10, bg="#ffffff", wraplength=213)
+                label = app.text(listing, caption, 10, bg=theme.paper, wraplength=213)
                 label.grid(row=index, column=0, sticky="ew", padx=3, pady=4)
                 size = ttk.Combobox(listing, state="readonly" if sizes else "disabled", values=list(sizes), width=15)
                 size.set(next(iter(sizes)) if len(sizes) == 1 else "")
@@ -226,9 +227,9 @@ class PickList:
             app.notice.set("Anfrage hinzugefügt.")
 
         error = tk.StringVar()
-        tk.Label(form,textvariable=error,bg=form.cget("bg"),fg="#a13036",wraplength=185,
+        tk.Label(form,textvariable=error,bg=form.cget("bg"),fg=theme.error,wraplength=185,
                  justify="left").grid(row=16,columnspan=2,sticky="w")
-        app.button(form, "Hinzufügen", add, "#135f50", "#ffffff").grid(row=17,columnspan=2,sticky="ew",pady=(3,0))
+        app.button(form, "Hinzufügen", add, theme.accent, theme.on_accent).grid(row=17,columnspan=2,sticky="ew",pady=(3,0))
         cat_box.bind("<<ComboboxSelected>>", models)
         model_box.bind("<<ComboboxSelected>>", sizes)
         for control in (qty_box,note_box):
@@ -255,11 +256,11 @@ class PickList:
         checked = set()
         panel = app.card(parent)
         panel.pack(fill="x", pady=(8, 0))
-        actions = tk.Frame(panel, bg="#ffffff")
+        actions = tk.Frame(panel, bg=theme.paper)
         actions.pack(side="bottom", fill="x", padx=8, pady=(3, 7))
-        caption = app.text(panel, "", bg="#ffffff", wraplength=360)
+        caption = app.text(panel, "", bg=theme.paper, wraplength=360)
         caption.pack(fill="x", padx=10, pady=(7, 1))
-        note = app.text(panel, "", size=9, bg="#ffffff", wraplength=360)
+        note = app.text(panel, "", size=9, bg=theme.paper, wraplength=360)
         note.pack(fill="x", padx=10, pady=(0, 3))
 
         def active(callback):
@@ -280,7 +281,7 @@ class PickList:
             app.render()
             app.notice.set(f"{len(checked)} Positionen ausgegeben.")
 
-        issue = app.button(actions, "Ausgabe bestätigen", confirm, "#135f50", "#ffffff")
+        issue = app.button(actions, "Ausgabe bestätigen", confirm, theme.accent, theme.on_accent)
         issue.grid(row=0,column=1,sticky="ew",padx=(3,0))
         cancel = app.button(actions, "Offen streichen", lambda: active(self.cancel))
         cancel.grid(row=1,column=0,sticky="ew",pady=(4,0))
@@ -358,8 +359,8 @@ class PickList:
         panel = app.card(app.content)
         panel.pack(fill="x", pady=(8, 0))
         app.text(panel, "Gebucht wird beim Holen." if rows else "Keine geplanten Stopps.",
-                 bg="#ffffff").pack(side="left", padx=10, pady=9)
-        action = app.button(panel, "Geholte Menge buchen", pick_selected, "#135f50", "#ffffff")
+                 bg=theme.paper).pack(side="left", padx=10, pady=9)
+        action = app.button(panel, "Geholte Menge buchen", pick_selected, theme.accent, theme.on_accent)
         action.pack(side="right", padx=8, pady=6)
         def remove_plan():
             keys = table.tree.selection()
@@ -395,24 +396,24 @@ class PickList:
                 child.destroy()
             selected = table.tree.selection()
             if not selected:
-                app.text(panel,"Alles eingeplant. Die Stopps stehen in der Holansicht.",bg="#ffffff").pack(anchor="w",padx=9,pady=8)
+                app.text(panel,"Alles eingeplant. Die Stopps stehen in der Holansicht.",bg=theme.paper).pack(anchor="w",padx=9,pady=8)
                 return
             row, unplanned = variants[int(selected[0])]
             self.selected_plan_variant = selected[0]
             places = self.store.request_locations(row["variant_id"])
             if not places:
-                app.text(panel, "Für diesen Artikel ist noch kein Lagerplatz erfasst.", bg="#ffffff").pack(
+                app.text(panel, "Für diesen Artikel ist noch kein Lagerplatz erfasst.", bg=theme.paper).pack(
                     anchor="w", padx=9, pady=8)
                 return
             error = tk.StringVar()
-            tk.Label(panel, textvariable=error, bg="#ffffff", fg="#a13036", anchor="w").pack(
+            tk.Label(panel, textvariable=error, bg=theme.paper, fg=theme.error, anchor="w").pack(
                 side="bottom", fill="x", padx=9, pady=(0, 4))
-            canvas = tk.Canvas(panel, bg="#ffffff", bd=0, highlightthickness=0)
+            canvas = tk.Canvas(panel, bg=theme.paper, bd=0, highlightthickness=0)
             scroll = ttk.Scrollbar(panel, orient="vertical", command=canvas.yview)
             scroll.pack(side="right", fill="y")
             canvas.pack(fill="both", expand=True)
             canvas.configure(yscrollcommand=scroll.set)
-            listing = tk.Frame(canvas, bg="#ffffff", padx=8)
+            listing = tk.Frame(canvas, bg=theme.paper, padx=8)
             section = canvas.create_window(0, 0, window=listing, anchor="nw")
             canvas.bind("<Configure>", lambda event: canvas.itemconfigure(section, width=event.width))
             listing.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
@@ -424,7 +425,7 @@ class PickList:
                 caption = f'{app.place_display(place)}  |  {available} frei'
                 if place["planned"]:
                     caption += f' · {place["planned"]} eingeplant'
-                name = app.text(listing, caption, 10, bg="#ffffff", wraplength=385)
+                name = app.text(listing, caption, 10, bg=theme.paper, wraplength=385)
                 name.grid(row=index, column=0, sticky="w", padx=(2, 4), pady=3)
                 amount = ttk.Entry(listing, width=5)
                 amount.insert(0, str(suggested))
@@ -439,7 +440,7 @@ class PickList:
                     app.render()
                     app.notice.set("Menge auf der Holliste.")
 
-                button = app.button(listing, "Auf die Holliste", plan, "#135f50", "#ffffff")
+                button = app.button(listing, "Auf die Holliste", plan, theme.accent, theme.on_accent)
                 button.grid(row=index, column=2, sticky="e", pady=3)
                 if suggested:
                     amount.bind("<Return>", lambda _, submit=plan: submit())
@@ -544,10 +545,10 @@ class PickList:
                             (row["hall"] or "–", row["place_name"], item, str(row["pending"]), str(row["available"]))])
         table = Table(records, colWidths=[108, 97, 172, 62, 62], repeatRows=1)
         table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dcece6")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(theme.hover)),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f3f8f6")]),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor(theme.stripe)]),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
         ]))
         pdf = SimpleDocTemplate(path, pagesize=A4, leftMargin=40, rightMargin=40, topMargin=36, bottomMargin=36,

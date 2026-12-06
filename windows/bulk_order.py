@@ -1,4 +1,5 @@
 """Capture multiple replenishment suggestions as one order."""
+from appearance import theme
 import tkinter as tk
 from tkinter import ttk
 
@@ -32,23 +33,23 @@ def open_bulk_order(app, rows):
     ordered, _ = app.order_date_field(form, 2)
     wrapper = ttk.Frame(form)
     wrapper.grid(row=6, columnspan=2, sticky="ew", pady=(8, 0))
-    canvas = tk.Canvas(wrapper, bg="#ffffff", width=445, height=min(252, 36 + len(rows) * 33),
+    canvas = tk.Canvas(wrapper, bg=theme.paper, width=445, height=min(252, 36 + len(rows) * 33),
                        highlightthickness=0)
     scroll = ttk.Scrollbar(wrapper, orient="vertical", command=canvas.yview)
     scroll.pack(side="right", fill="y")
     canvas.pack(side="left", fill="both", expand=True)
     canvas.configure(yscrollcommand=scroll.set)
-    grid = tk.Frame(canvas, bg="#ffffff", padx=7, pady=4)
+    grid = tk.Frame(canvas, bg=theme.paper, padx=7, pady=4)
     grid.grid_columnconfigure(0, weight=1)
     slot = canvas.create_window(0, 0, window=grid, anchor="nw")
     canvas.bind("<Configure>", lambda event: canvas.itemconfigure(slot, width=event.width))
     grid.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
-    app.text(grid, "Artikel auswählen", 10, "bold", "#ffffff").grid(row=0, column=0, sticky="w")
-    app.text(grid, "Bestellmenge", 10, "bold", "#ffffff").grid(row=0, column=1, padx=4)
+    app.text(grid, "Artikel auswählen", 10, "bold", theme.paper).grid(row=0, column=0, sticky="w")
+    app.text(grid, "Bestellmenge", 10, "bold", theme.paper).grid(row=0, column=1, padx=4)
     for index, (variant_id, caption, proposed) in enumerate(rows, 1):
         selected = tk.BooleanVar(value=len(rows) == 1)
         amount = tk.StringVar(value=str(proposed))
-        choice = tk.Checkbutton(grid, text=caption, variable=selected, bg="#ffffff",
+        choice = tk.Checkbutton(grid, text=caption, variable=selected, bg=theme.paper,
                                 anchor="w", wraplength=300)
         choice.grid(row=index, column=0, sticky="ew", pady=2)
         field = ttk.Entry(grid, textvariable=amount, width=9)
