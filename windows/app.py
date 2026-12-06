@@ -105,7 +105,7 @@ class MagMate(tk.Tk):
         settings = self.nav_button(footer, "Einstellungen")
         self.nav["Einstellungen"] = settings
         self.button(footer, "Datenbank sichern", self.backup, bg=RAIL_ACTIVE, fg=RAIL_TEXT).pack(fill="x", padx=12, pady=(4, 6))
-        self.text(footer, "● Lokal · Windows 1.36", 8, "normal", RAIL, "#a8c7c3").pack(anchor="w", padx=10, pady=(0, 9))
+        self.text(footer, "● Lokal · Windows 1.37", 8, "normal", RAIL, "#a8c7c3").pack(anchor="w", padx=10, pady=(0, 9))
 
         workspace = self.workspace = tk.Frame(self, bg=theme.background)
         workspace.pack(fill="both", expand=True)
@@ -222,7 +222,7 @@ class MagMate(tk.Tk):
         self.render()
 
     def render(self):
-        if self.current == "Lager":
+        if self.current in ("Lager", "Kalender"):
             self.workspace_top.pack_forget()
             self.content.configure(bg=theme.background)
             self.workspace.configure(bg=theme.background)

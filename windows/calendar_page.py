@@ -7,6 +7,8 @@ from appearance import theme
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from stock_design import Surface
+
 from calendar_rules import RECURRENCES, occurs_on
 
 
@@ -50,36 +52,58 @@ class CalendarPage:
 
     def render(self):
         app = self.app
-        app.heading("Kalender", "Termine im Monat, in der Woche oder am ausgewählten Tag.",
-                    [("Neuer Termin", self.edit, True)])
-        toolbar = tk.Frame(app.content, bg=theme.background)
-        toolbar.pack(fill="x", pady=(0, 7))
-        for view in ("Monat", "Woche", "Tag"):
-            active = view == self.view
-            app.button(toolbar, view, lambda target=view: self.set_view(target),
-                       theme.accent if active else theme.paper,
-                       theme.on_accent if active else theme.ink).pack(side="left", padx=(0, 4))
-        app.button(toolbar, "Heute", lambda: self.choose(date.today())).pack(side="right")
-        nav = tk.Frame(app.content, bg=theme.background)
-        nav.pack(fill="x", pady=(0, 8))
-        previous, following = {"Monat": ("Voriger Monat", "Nächster Monat"),
-                               "Woche": ("Vorige Woche", "Nächste Woche"),
-                               "Tag": ("Voriger Tag", "Nächster Tag")}[self.view]
-        app.button(nav, previous, lambda: self.move(-1)).pack(side="left")
-        app.button(nav, following, lambda: self.move(1)).pack(side="right")
         week = self.week_days()
         title = {"Monat": f"{MONTHS[self.day.month-1]} {self.day.year}",
                  "Woche": f"{week[0]:%d.%m.} – {week[-1]:%d.%m.%Y}",
                  "Tag": f"{WEEKDAYS[self.day.weekday()]}, {self.day:%d.%m.%Y}"}[self.view]
-        app.text(nav, title, 13, "bold").pack(expand=True)
-        if self.view == "Monat":
-            self.month_view()
-        elif self.view == "Woche":
-            self.week_view(week)
-        else:
-            panel = app.card(app.content)
-            panel.pack(fill="both", expand=True)
-            self.agenda(panel, self.store.calendar_occurrences(self.day, self.day))
+        header = tk.Frame(app.content, bg=theme.background)
+        header.pack(fill="x", pady=(1, 13))
+        titles = tk.Frame(header, bg=theme.background)
+        titles.pack(side="left")
+        app.text(titles, "Kalender", 24, "bold").pack(anchor="w")
+        app.text(titles, title, 11, fg=theme.muted).pack(anchor="w")
+        controls = tk.Frame(header, bg=theme.background)
+        controls.pack(side="right", anchor="s")
+        actions = tk.Frame(controls, bg=theme.background)
+        actions.pack(anchor="e", pady=(0, 5))
+        app.button(actions, "Neuer Termin", self.edit, theme.accent, theme.on_accent).pack(side="right")
+        toolbar = tk.Frame(controls, bg=theme.background)
+        toolbar.pack(anchor="e")
+        for caption, action in (("‹", lambda: self.move(-1)), ("Heute", lambda: self.choose(date.today())),
+                                ("›", lambda: self.move(1))):
+            button = app.button(toolbar, caption, action)
+            button.configure(padx=8, pady=4)
+            button.pack(side="left", padx=(0, 3))
+        for view in ("Monat", "Woche", "Tag"):
+            active = view == self.view
+            button = app.button(toolbar, view, lambda target=view: self.set_view(target),
+                                theme.accent if active else theme.paper,
+                                theme.on_accent if active else theme.ink)
+            button.configure(padx=8, pady=4)
+            button.pack(side="left", padx=(0, 3))
+
+        layout = tk.Frame(app.content, bg=theme.background)
+        layout.pack(fill="both", expand=True)
+        layout.grid_rowconfigure(0, weight=1)
+        if self.view != "Tag":
+            layout.grid_columnconfigure(0, weight=3, uniform="calendar")
+            calendar = Surface(layout, padding=8)
+            calendar.grid(row=0, column=0, sticky="new", padx=(0, 9))
+            if self.view == "Monat":
+                calendar.configure(height=317)
+                self.month_view(calendar.inner)
+            else:
+                calendar.configure(height=317)
+                self.week_view(calendar.inner, week)
+        index = 0 if self.view == "Tag" else 1
+        layout.grid_columnconfigure(index, weight=2, uniform="calendar")
+        panel = Surface(layout, padding=8)
+        if self.view != "Tag":
+            panel.configure(height=317)
+        panel.grid(row=0, column=index, sticky="nsew" if self.view == "Tag" else "new")
+        tk.Label(app.content, textvariable=app.notice, bg=theme.background, fg=theme.accent,
+                 font=("Segoe UI", 9)).pack(anchor="e", pady=(3, 0))
+        self.agenda(panel.inner, self.store.calendar_occurrences(self.day, self.day))
 
     def day_fill(self, day, busy=False):
         if day == self.day:
@@ -88,189 +112,108 @@ class CalendarPage:
             return theme.hover
         return theme.stripe if busy else theme.paper
 
-    def open_day(self, day):
-        self.view = "Tag"
-        self.choose(day)
-
     @staticmethod
     def event_caption(item):
         if item.get("pickup_type") is not None:
             return "Abholung · " + item["waste_type"]
         return item["title"]
 
-    def event_button(self, parent, item, *, show_time=False):
-        caption = self.event_caption(item)
-        if show_time and item["time"]:
-            caption = f'{item["time"]}  {caption}'
-        button = self.app.button(parent, caption, lambda: self.edit(item),
-                                 theme.success if item.get("pickup_type") is not None else theme.hover,
-                                 theme.ink)
-        button.configure(anchor="w", padx=4, pady=1, font=("Segoe UI", 9))
-        return button
-
-    def day_button(self, parent, day, label, command, fill):
-        button = self.app.button(parent, label, command, fill, theme.ink)
-        today = day == date.today()
-        button.configure(padx=3, pady=1, highlightthickness=1,
-                         highlightbackground=theme.accent if today else fill)
-        return button
-
-    def month_view(self):
+    def date_button(self, parent, day, title, *, count=0):
         app = self.app
-        grouped = defaultdict(list)
+        fill = self.day_fill(day)
+        caption = f"{title}  ·  {count}" if count else title
+        button = app.button(parent, caption, lambda: self.choose(day), fill,
+                            theme.accent if count or day == self.day else theme.ink)
+        button.configure(anchor="center", padx=2, pady=4,
+                         highlightbackground=theme.accent if day == date.today() else theme.line)
+        return button
+
+    def month_view(self, panel):
+        app = self.app
+        grouped = defaultdict(int)
         for event in self.store.calendar_events(self.day.isoformat()[:7]):
-            grouped[event["day"]].append(event)
-        panel = app.card(app.content)
-        panel.pack(fill="both", expand=True)
+            grouped[event["day"]] += 1
         for column, label in enumerate(("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")):
             panel.grid_columnconfigure(column, weight=1, uniform="month")
-            app.text(panel, label, 10, "bold", theme.hover if column >= 5 else theme.paper).grid(
-                row=0, column=column, sticky="ew", padx=1, pady=(0, 3))
+            app.text(panel, label, 9, bg=theme.paper, fg=theme.muted).grid(
+                row=0, column=column, pady=(3, 5))
         for row, week in enumerate(Calendar().monthdayscalendar(self.day.year, self.day.month), 1):
-            panel.grid_rowconfigure(row, weight=1, uniform="month_week")
+            panel.grid_rowconfigure(row, weight=1, uniform="dates")
             for column, number in enumerate(week):
-                if not number:
-                    continue
-                day = self.day.replace(day=number)
-                items = grouped[day.isoformat()]
-                fill = self.day_fill(day, bool(items))
-                cell = tk.Frame(panel, bg=fill, width=1, height=1, highlightthickness=1,
-                                highlightbackground=theme.line)
-                cell.grid_propagate(False)
-                cell.pack_propagate(False)
-                cell.grid(row=row, column=column, sticky="nsew", padx=1, pady=1)
-                cell.bind("<Button-1>", lambda _, selected=day: self.choose(selected))
-                self.day_button(cell, day, str(number), lambda selected=day: self.choose(selected), fill).pack(
-                    anchor="w", padx=2, pady=(1, 0))
-                if items:
-                    self.event_button(cell, items[0], show_time=True).pack(fill="x", padx=2)
-                if len(items) > 1:
-                    more = app.button(cell, f"+ {len(items)-1} weitere",
-                                      lambda selected=day: self.open_day(selected), fill, theme.ink)
-                    more.configure(anchor="w", padx=3, pady=0, font=("Segoe UI", 8))
-                    more.pack(fill="x", padx=2)
+                if number:
+                    day = self.day.replace(day=number)
+                    self.date_button(panel, day, str(number), count=grouped[day.isoformat()]).grid(
+                        row=row, column=column, sticky="nsew", padx=2, pady=2)
 
-    def week_view(self, days):
-        app = self.app
-        events = defaultdict(lambda: defaultdict(list))
-        for event in self.store.calendar_occurrences(days[0], days[-1]):
-            hour = int(event["time"][:2]) if event["time"] else None
-            events[event["day"]][hour].append(event)
-        panel = app.card(app.content)
-        panel.pack(fill="both", expand=True)
-        top = tk.Frame(panel, bg=theme.paper)
-        top.pack(fill="x", padx=(0, 10))
-        self.week_columns(top, days)
-        app.text(top, "Ganztägig", 8, fg=theme.muted).grid(row=1, column=0, sticky="nw", padx=2)
-        for column, day in enumerate(days, 1):
-            fill = self.day_fill(day, bool(events[day.isoformat()]))
-            self.day_button(top, day, f"{WEEKDAYS[day.weekday()][:2]} {day:%d.%m.}",
-                            lambda selected=day: self.open_day(selected), fill).grid(
-                                row=0, column=column, sticky="ew", padx=1, pady=(2, 4))
-            all_day = tk.Frame(top, bg=fill, width=1, height=42)
-            all_day.pack_propagate(False)
-            all_day.grid(row=1, column=column, sticky="nsew", padx=1)
-            items = events[day.isoformat()][None]
-            if items:
-                self.event_button(all_day, items[0]).pack(fill="x")
-            if len(items) > 1:
-                extra = app.button(all_day, f"+ {len(items)-1} weitere",
-                                   lambda selected=day: self.open_day(selected), fill, theme.ink)
-                extra.configure(padx=2, pady=0, font=("Segoe UI", 8))
-                extra.pack(fill="x")
-
-        canvas = tk.Canvas(panel, bg=theme.paper, highlightthickness=0, height=1)
-        scroll = ttk.Scrollbar(panel, orient="vertical", command=canvas.yview)
-        scroll.pack(side="right", fill="y")
-        canvas.pack(fill="both", expand=True)
-        canvas.configure(yscrollcommand=scroll.set)
-        grid = tk.Frame(canvas, bg=theme.paper)
-        slot = canvas.create_window(0, 0, window=grid, anchor="nw")
-        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(slot, width=event.width))
-        grid.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
-        self.week_columns(grid, days)
-        for hour in range(24):
-            app.text(grid, f"{hour:02d}:00", 9, fg=theme.muted).grid(
-                row=hour, column=0, sticky="nw", padx=4, pady=4)
-            count = max(len(events[day.isoformat()][hour]) for day in days)
-            for column, day in enumerate(days, 1):
-                items = events[day.isoformat()][hour]
-                cell = tk.Frame(grid, bg=self.day_fill(day), width=1, height=max(27, count*25+4),
-                                highlightthickness=1, highlightbackground=theme.line)
-                cell.pack_propagate(False)
-                cell.grid(row=hour, column=column, sticky="nsew", padx=1)
-                for item in items:
-                    self.event_button(cell, item, show_time=True).pack(fill="x", padx=1, pady=1)
-        def wheel(widget):
-            widget.bind("<MouseWheel>", lambda e: canvas.yview_scroll(-int(e.delta/120), "units"))
-            for child in widget.winfo_children():
-                wheel(child)
-        wheel(canvas)
-        def start_visible():
-            if canvas.winfo_exists():
-                canvas.update_idletasks()
-                first = min((hour for day in days for hour in range(24) if events[day.isoformat()][hour]),
-                            default=8)
-                target = grid.grid_bbox(0, min(8, first))[1]
-                canvas.yview_moveto(target / max(1, grid.winfo_height()))
-        canvas.after_idle(start_visible)
-
-    @staticmethod
-    def week_columns(frame, days):
-        frame.grid_columnconfigure(0, minsize=59)
-        for column in range(1, len(days)+1):
-            frame.grid_columnconfigure(column, weight=1, uniform="week", minsize=1)
+    def week_view(self, panel, days):
+        grouped = defaultdict(int)
+        for item in self.store.calendar_occurrences(days[0], days[-1]):
+            grouped[item["day"]] += 1
+        for day in days:
+            title = f"{WEEKDAYS[day.weekday()]}  {day:%d.%m.}"
+            button = self.date_button(panel, day, title, count=grouped[day.isoformat()])
+            button.configure(anchor="w", padx=8)
+            button.pack(fill="x", expand=True, pady=2)
 
     def agenda(self, panel, events):
         app = self.app
-        day_label = self.day.strftime("%d.%m.%Y")
-        title = f"Heute · {day_label}" if self.day == date.today() else day_label
-        app.text(panel, title, 15, "bold", theme.paper).pack(anchor="w", padx=9, pady=(8, 4))
+        app.text(panel, f"{WEEKDAYS[self.day.weekday()]}, {self.day.day}. {MONTHS[self.day.month-1]}",
+                 14, "bold").pack(anchor="w", padx=6, pady=(5, 6))
+        tk.Frame(panel, bg=theme.line, height=1).pack(fill="x", padx=5)
         if not events:
-            app.text(panel, "Keine Termine für diesen Tag.", bg=theme.paper).pack(anchor="w", padx=9, pady=4)
+            app.text(panel, "Keine Termine an diesem Tag.", 10, fg=theme.muted).pack(anchor="w", padx=6, pady=9)
             return
-        data = {str(row["id"]): row for row in events}
-        table = app.make_table(panel, [("time", "Beginn", 73), ("title", "Termin", 175)],
-            [(key, (row["time"] or "Ganztägig", self.event_caption(row)), "") for key, row in data.items()],
-            on_open=lambda key: self.edit(data[str(key)]))
-        actions = tk.Frame(panel, bg=theme.paper)
-        actions.pack(side="bottom", fill="x", padx=7, pady=7)
-        details = app.text(panel, "", bg=theme.paper, wraplength=250)
-        details.pack(side="bottom", fill="x", padx=9, pady=4)
-        table.pack(fill="both", expand=True, padx=7)
+        panel.pack_propagate(False)
+        content = tk.Frame(panel, bg=theme.paper)
+        content.pack(fill="both", expand=True)
+        canvas = tk.Canvas(content, bg=theme.paper, highlightthickness=0, height=1)
+        bar = ttk.Scrollbar(content, orient="vertical", command=canvas.yview)
+        content.grid_columnconfigure(0, weight=1)
+        content.grid_rowconfigure(0, weight=1)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        bar.grid(row=0, column=1, sticky="ns")
+        def update_scroll(first, last):
+            bar.set(first, last)
+            if float(first) <= 0 and float(last) >= 1:
+                bar.grid_remove()
+            else:
+                bar.grid()
+        canvas.configure(yscrollcommand=update_scroll)
+        rows = tk.Frame(canvas, bg=theme.paper)
+        slot = canvas.create_window(0, 0, window=rows, anchor="nw")
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(slot, width=event.width))
+        rows.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
 
-        def current():
-            keys = table.tree.selection()
-            return data[keys[0]] if keys else None
+        def scroll(widget):
+            widget.bind("<MouseWheel>", lambda e: canvas.yview_scroll(-int(e.delta/120), "units"))
+            for child in widget.winfo_children():
+                scroll(child)
 
-        def update(_=None):
-            item = current()
-            self.selected_event = item["id"] if item else None
-            lines = []
-            if item and item["rule"]:
-                lines.append("Serie · " + self.repeat_description(
-                    date.fromisoformat(item["series_day"]), item["rule"]))
-            if item and item["note"]:
-                lines.append(item["note"])
-            details.configure(text="\n".join(lines))
-
-        def edit():
-            item = current()
-            if item:
-                self.edit(item)
-
-        def delete():
-            item = current()
-            if item:
-                self.delete(item)
-
-        app.button(actions, "Bearbeiten", edit).pack(side="left")
-        app.button(actions, "Löschen", delete).pack(side="right")
-        keys = table.tree.get_children()
-        selected = str(self.selected_event)
-        table.tree.selection_set(selected if selected in keys else keys[0])
-        table.tree.bind("<<TreeviewSelect>>", update)
-        update()
+        for item in events:
+            row = tk.Frame(rows, bg=theme.paper)
+            row.pack(fill="x", padx=5)
+            when = app.text(row, item["time"] or "Ganztägig", 9, fg=theme.accent, width=9)
+            when.pack(side="left", anchor="n", pady=9)
+            info = tk.Frame(row, bg=theme.paper)
+            info.pack(side="left", fill="x", expand=True, padx=(2, 0), pady=4)
+            button = app.button(info, self.event_caption(item), lambda value=item: self.edit(value),
+                                theme.paper, theme.ink)
+            button.configure(anchor="w", justify="left", padx=3, pady=2)
+            button.pack(fill="x")
+            labels = []
+            if item["rule"]:
+                labels.append("Serie · " + self.repeat_description(date.fromisoformat(item["series_day"]), item["rule"]))
+            if item["note"]:
+                labels.append(item["note"])
+            note = app.text(info, "\n".join(labels), 9, fg=theme.muted)
+            if labels:
+                note.pack(fill="x", padx=3, pady=(0, 4))
+            def wrap(event, title=button, details=note):
+                title.configure(wraplength=max(25,event.width-12))
+                details.configure(wraplength=max(25,event.width-12))
+            info.bind("<Configure>", wrap)
+            tk.Frame(rows, bg=theme.line, height=1).pack(fill="x", padx=5)
+        scroll(canvas)
 
     def edit(self, item=None, *, pickup=False):
         app = self.app
