@@ -131,6 +131,17 @@ CREATE TABLE IF NOT EXISTS calendar_event (
     note TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS calendar_event_day ON calendar_event(day,time);
+CREATE TABLE IF NOT EXISTS waste_type (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE
+);
+CREATE TABLE IF NOT EXISTS waste_pickup (
+    event_id INTEGER PRIMARY KEY REFERENCES calendar_event(id) ON DELETE CASCADE,
+    type_id INTEGER NOT NULL REFERENCES waste_type(id)
+);
+CREATE TABLE IF NOT EXISTS waste_replacement (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity > 0),
+    note TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'Offen' CHECK(status IN ('Offen','Bestellt','Erledigt'))
+);
 CREATE TABLE IF NOT EXISTS calendar_recurrence (
     event_id INTEGER PRIMARY KEY REFERENCES calendar_event(id) ON DELETE CASCADE,
     rule TEXT NOT NULL
@@ -542,12 +553,22 @@ class Store:
         last = first.replace(day=monthrange(first.year, first.month)[1])
         return self.calendar_occurrences(first, last)
 
-    def calendar_occurrences(self, first, last):
+    def _calendar_rows(self, where, values=()):
         with self.connect() as db:
-            rows = list(db.execute("""SELECT e.*, COALESCE(r.rule,'') AS rule
+            return list(db.execute(f"""SELECT e.id,e.day,e.time,e.note,
+                COALESCE('Müllabholung · ' || t.name,e.title) AS title,
+                COALESCE(r.rule,'') AS rule,w.type_id AS pickup_type,t.name AS waste_type
                 FROM calendar_event e LEFT JOIN calendar_recurrence r ON r.event_id=e.id
-                WHERE e.day <= ? AND (e.day >= ? OR r.event_id IS NOT NULL)""",
-                (last.isoformat(), first.isoformat())))
+                LEFT JOIN waste_pickup w ON w.event_id=e.id LEFT JOIN waste_type t ON t.id=w.type_id
+                WHERE {where} ORDER BY e.day,e.time,e.id""", values))
+
+    def waste_pickups(self):
+        return [dict(row, series_day=row["day"]) for row in self._calendar_rows("w.event_id IS NOT NULL")]
+
+    def calendar_occurrences(self, first, last, *, pickups_only=False):
+        rows = self._calendar_rows(
+            "e.day <= ? AND (e.day >= ? OR r.event_id IS NOT NULL) AND (?=0 OR w.event_id IS NOT NULL)",
+            (last.isoformat(), first.isoformat(), pickups_only))
         result = []
         for row in rows:
             anchor = date.fromisoformat(row["day"])
@@ -560,10 +581,10 @@ class Store:
                     result.append(dict(row, day=day.isoformat(), series_day=row["day"]))
         return sorted(result, key=lambda row: (row["day"], row["time"], row["title"], row["id"]))
 
-    def save_calendar_event(self, title, day, start, note, event_id=None, rule=""):
+    def save_calendar_event(self, title, day, start, note, event_id=None, rule="", *, pickup_type=None):
         if rule not in RECURRENCES:
             raise ValueError("Bitte eine gültige Wiederholung auswählen.")
-        title = required(title, "Terminname")
+        title = "Müllabholung" if pickup_type is not None else required(title, "Terminname")
         try:
             day = date.fromisoformat(day).isoformat()
         except ValueError:
@@ -591,6 +612,9 @@ class Store:
                     ON CONFLICT(event_id) DO UPDATE SET rule=excluded.rule""", (event_id, rule))
             else:
                 db.execute("DELETE FROM calendar_recurrence WHERE event_id=?", (event_id,))
+            if pickup_type is not None:
+                db.execute("""INSERT INTO waste_pickup(event_id,type_id) VALUES (?,?)
+                    ON CONFLICT(event_id) DO UPDATE SET type_id=excluded.type_id""", (event_id, pickup_type))
             return event_id
 
     def delete_calendar_event(self, event_id):

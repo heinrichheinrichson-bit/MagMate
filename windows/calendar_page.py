@@ -129,10 +129,12 @@ class CalendarPage:
         table.tree.bind("<<TreeviewSelect>>", update)
         update()
 
-    def edit(self, item=None):
+    def edit(self, item=None, *, pickup=False):
         app = self.app
         item = dict(item) if item else {}
-        initial = date.fromisoformat(item["series_day"]) if item else self.day
+        pickup = pickup or item.get("pickup_type") is not None
+        types = {row["name"]: row["id"] for row in app.rounds_page.store.waste_types()} if pickup else {}
+        initial = date.fromisoformat(item["series_day"]) if item else date.today() if pickup else self.day
         editing_series = bool(item.get("rule"))
         options = {label: rule for rule, label in RECURRENCES.items()}
 
@@ -142,8 +144,11 @@ class CalendarPage:
             except ValueError:
                 raise ValueError("Bitte ein gültiges Datum wie 28.11.2026 eingeben.") from None
             rule = options[repeat.get()]
+            type_id = types.get(title.get())
+            if pickup and type_id is None:
+                raise ValueError("Bitte eine Abfallart auswählen.")
             saved = self.store.save_calendar_event(title.get(), selected.isoformat(), start.get(),
-                                                  note.get("1.0", "end-1c"), item.get("id"), rule)
+                note.get("1.0", "end-1c"), item.get("id"), rule, pickup_type=type_id)
             if not editing_series or not occurs_on(selected, self.day, rule):
                 self.day = selected
             self.selected_event = saved
@@ -153,8 +158,15 @@ class CalendarPage:
         caption = "Serie bearbeiten" if editing_series else "Termin bearbeiten" if item else "Neuer Termin"
         description = ("Änderungen gelten für alle Termine dieser Serie." if editing_series else
                        "Ohne Uhrzeit erscheint der Termin als ganztägig.")
+        if pickup:
+            caption = "Abholserie bearbeiten" if editing_series else "Abholung bearbeiten" if item else "Neue Abholung"
+            description = "Zentrale Müllinsel · Im Kalender sichtbar." + (
+                " Änderungen gelten für die gesamte Serie." if editing_series else "")
         window, form = app.dialog(caption, description, "Speichern", save)
-        title, focus = app.field(form, "Terminname", item.get("title", ""), row=0)
+        title, focus = app.field(form, "Abfallart" if pickup else "Terminname",
+            item.get("waste_type" if pickup else "title") or "", options=list(types) if pickup else None, row=0)
+        if pickup:
+            focus.configure(state="readonly")
         day, _ = app.field(form, "Erstes Datum (TT.MM.JJJJ)" if editing_series else "Datum (TT.MM.JJJJ)",
                            initial.strftime("%d.%m.%Y"), row=1)
         start, _ = app.field(form, "Beginn (optional)", item.get("time", ""), row=2)

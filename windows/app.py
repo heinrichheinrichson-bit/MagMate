@@ -14,6 +14,7 @@ from bulk_order import open_bulk_order
 from contacts_page import ContactsPage
 from rounds_page import RoundsPage
 from notes_page import NotesPage
+from waste_page import WastePage
 from calendar_page import CalendarPage, WEEKDAYS
 from inventory_count import InventoryCount
 from workplace_profiles import WorkplaceProfiles
@@ -53,6 +54,7 @@ class MagMate(tk.Tk):
         self.contacts_page = ContactsPage(self)
         self.rounds_page = RoundsPage(self)
         self.notes_page = NotesPage(self)
+        self.waste_page = WastePage(self)
         self.pick_list = PickList(self)
         self.inventory_count = InventoryCount(self)
         self.workplace_profiles = WorkplaceProfiles(self)
@@ -106,7 +108,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.26", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.27", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -168,7 +170,7 @@ class MagMate(tk.Tk):
         elif self.current == "Kalender":
             self.calendar_page.render()
         elif self.current == "Abfallmanagement":
-            self.rounds_page.waste()
+            self.waste_page.render()
         elif self.current == "Rundgänge":
             self.rounds_page.render()
         elif self.current == "Kontakte":

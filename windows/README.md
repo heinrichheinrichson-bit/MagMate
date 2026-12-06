@@ -1,12 +1,12 @@
-# MagMate für Windows 1.26
+# MagMate für Windows 1.27
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.26.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.27.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.26.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.27.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.26 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.27 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -40,7 +40,13 @@ Unter **Raum verwalten → Raum löschen** oder am Kontrollpunkt unter **Mehr �
 
 ## Abfallmanagement
 
-**Abfallmanagement → Abfallarten** verwaltet die Auswahl, etwa Papier, Kunststoff und Restmüll. Im Rundgang kannst du diese Vorschläge direkt unter **Kontrollpunkt** wählen oder einen eigenen Namen eingeben. Die Auswahl einer Abfallart stellt den Kontrolltyp auf **Behälter**. Eine konkret benannte Variante wie **Papier · neben der Tür** kann dieselbe Abfallart verwenden.
+Die **Übersicht** der zentralen Müllinsel zeigt die nächsten Abholungen innerhalb von 90 Tagen und den noch offenen Ersatzbedarf.
+
+- Unter **Abholtermine → Neue Abholung** legst du Abfallart, Datum, Uhrzeit und bei Bedarf eine Wiederholung fest. Die Abholung erscheint im Kalender. Änderungen oder Löschungen greifen an beiden Stellen. Bei Serien gelten Änderungen für die ganze Serie.
+- Unter **Ersatzbedarf → Defekten Behälter vormerken** trägst du Typ und benötigte Stückzahl ein. Die Statusfolge lautet **Offen → Bestellt → Erledigt**. Der Status dokumentiert deine Anforderung.
+
+
+**Abfallmanagement → Standortbehälter → Abfallarten** verwaltet die Auswahl, etwa Papier, Kunststoff und Restmüll. Im Rundgang kannst du diese Vorschläge direkt unter **Kontrollpunkt** wählen oder einen eigenen Namen eingeben. Die Auswahl einer Abfallart stellt den Kontrolltyp auf **Behälter**. Eine konkret benannte Variante wie **Papier · neben der Tür** kann dieselbe Abfallart verwenden.
 
 Unter **Neuer Behälter** wählst du die Abfallart und einen bestehenden Raum oder Standort. Der Behälter ist sofort auch im Rundgang sichtbar. Eine über den Rundgang gemeldete **Leerung nötig** erscheint als offene Maßnahme beim Behälter. Vorhandene Behälter mit einem Namen, der einer Abfallart entspricht, erscheinen direkt in der Übersicht.
 
@@ -74,7 +80,7 @@ Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei B
 
 Klicke eine Spaltenüberschrift zum Sortieren an. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
 
-Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.26.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
+Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.27.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
 
 - **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
 - **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.

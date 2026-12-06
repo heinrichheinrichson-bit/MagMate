@@ -1,7 +1,7 @@
 """Local planning and history for inspection rounds."""
 from datetime import date, timedelta
 
-from storage import required
+from storage import integer, required
 
 
 DAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
@@ -19,9 +19,6 @@ CREATE TABLE IF NOT EXISTS round_point (
     id INTEGER PRIMARY KEY, room_id INTEGER NOT NULL REFERENCES round_room(id),
     name TEXT NOT NULL, kind TEXT NOT NULL, weekdays TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1, planned_from TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS waste_type (
-    id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE
 );
 CREATE TABLE IF NOT EXISTS round_waste (
     point_id INTEGER PRIMARY KEY REFERENCES round_point(id) ON DELETE CASCADE,
@@ -80,6 +77,34 @@ class RoundsStore:
                     SELECT p.id,t.id FROM round_point p JOIN waste_type t ON p.name=t.name COLLATE NOCASE
                     WHERE t.id=? AND p.kind='Behälter'""", (key,))
                 db.execute("UPDATE waste_type SET name=? WHERE id=?", (name, key))
+
+    def replacements(self):
+        with self.store.connect() as db:
+            return list(db.execute("""SELECT * FROM waste_replacement ORDER BY
+                CASE status WHEN 'Offen' THEN 0 WHEN 'Bestellt' THEN 1 ELSE 2 END,id DESC"""))
+
+    def save_replacement(self, name, amount, note, key=None):
+        name = required(name, "Behältertyp")
+        count = integer(amount, "Menge", 1)
+        note = note.strip()
+        if len(note) > 500:
+            raise ValueError("Die Notiz darf höchstens 500 Zeichen lang sein.")
+        with self.store.connect(write=True) as db:
+            if key is None:
+                return db.execute("INSERT INTO waste_replacement(name,quantity,note) VALUES (?,?,?)",
+                                  (name,count,note)).lastrowid
+            if not db.execute("UPDATE waste_replacement SET name=?,quantity=?,note=? WHERE id=?",
+                              (name,count,note,key)).rowcount:
+                raise ValueError("Dieser Eintrag ist nicht mehr vorhanden.")
+            return key
+
+    def replacement_status(self, key, status):
+        with self.store.connect(write=True) as db:
+            db.execute("UPDATE waste_replacement SET status=? WHERE id=?", (status,key))
+
+    def delete_replacement(self, key):
+        with self.store.connect(write=True) as db:
+            db.execute("DELETE FROM waste_replacement WHERE id=?", (key,))
 
     def save_room(self, hall, name, key=None):
         hall, name = required(hall, "Halle / Bereich"), required(name, "Raum / Standort")

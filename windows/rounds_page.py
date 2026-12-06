@@ -389,8 +389,9 @@ class RoundsPage:
 
     def waste(self):
         app = self.app
-        app.heading("Abfallmanagement", "Behälter und ihre offenen Leerungen an einem Ort.",
-                    [("Abfallarten", self.waste_types, False),
+        app.heading("Standortbehälter", "Behälter aus den Rundgängen und offene Leerungen.",
+                    [("Zur Müllinsel", lambda: app.waste_page.go("Übersicht"), False),
+                     ("Abfallarten", self.waste_types, False),
                      ("Neuer Behälter", lambda: self.edit_point(waste=True), True)])
         rows = {str(p["id"]): p for p in self.store.points() if p["waste_type_id"] is not None}
         types = {row["id"]: row["name"] for row in self.store.waste_types()}
