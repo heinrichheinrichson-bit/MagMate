@@ -1,12 +1,12 @@
-# MagMate für Windows 1.28
+# MagMate für Windows 1.29
 
-MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.28.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
+MagMate Windows ist eine lokale Desktop-App für die Magazinverwaltung. Python ist in der **MagMate-Windows-1.29.exe** enthalten. Die Datenbank liegt unter **%LOCALAPPDATA%\MagMate\windows.sqlite3**.
 
 ## Start und Update
 
-1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.28.0) herunterladen.
+1. Die neue EXE aus dem [GitHub-Release](https://github.com/heinrichheinrichson-bit/MagMate/releases/tag/windows-v1.29.0) herunterladen.
 2. Falls eine frühere MagMate-Version bereits genutzt wird, unter **Datenbank sichern** eine Sicherung erstellen und die alte App schließen.
-3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.28 verwenden.
+3. Die neue EXE starten. Bestehende Lagerplätze, Bestände, QR-Codes und Buchungen bleiben erhalten. Beim direkten Update von 1.0 werden alte Fächer als Plätze im Hauptlager übernommen. Anschließend dieselbe Datenbank mit Version 1.29 verwenden.
 
 Die portable EXE ist ein unsignierter Windows-Testbuild. Windows kann beim ersten Start einen Hinweis anzeigen. PC und Android verwenden eigene Datenbanken. Neue Windows-Lagerplätze und Umbuchungen sind lokal am PC gespeichert.
 
@@ -80,9 +80,9 @@ Für alltägliche Buchungen genügt die Bezeichnung. Ein Etikett kannst du bei B
 
 **Lager** zeigt jede Variante an jedem zugeordneten Lagerort in einer eigenen Zeile. **Menge hier** gilt für den Lagerort in derselben Zeile. **Gesamt** zeigt die Summe über alle Lagerorte und steht einmal pro Variante in ihrer ersten sichtbaren Zeile. Das gilt auch beim Suchen und Sortieren. **Status** gilt für die Variante insgesamt.
 
-Klicke eine Spaltenüberschrift zum Sortieren an. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
+Klicke eine Spaltenüberschrift zum Sortieren an. Die ausgewählte Lagerortzeile zeigt unten Lagerort und Menge. **Entnahme** und **Zugang** öffnen dort die Buchung für diesen Platz. Über **Artikeldetails**, Doppelklick oder Enter öffnest du Bestand, Buchungsaktionen und QR-Codes zur gewählten Variante.
 
-Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.28.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
+Zum Ausprobieren lege **MagMate-Demo-starten.cmd** neben **MagMate-Windows-1.29.exe** und öffne die CMD-Datei. Sie startet eine getrennte lokale Demo mit eigenen Daten. Unter **Lager** zeigen Arbeitshose 52, Arbeitsjacke M und Sicherheitsschuh 42 jeweils Bestand im Hauptlager und an der Ausgabe A01 in Halle 2.
 
 - **In Ordnung** zeigt Varianten ohne aktuellen Bestellbedarf und offene Bestellung.
 - **Bestellt** bedeutet, dass Ware unterwegs ist und zurzeit keine zusätzliche Bestellung vorgeschlagen wird.

@@ -108,7 +108,7 @@ class MagMate(tk.Tk):
         for key in MODULES:
             self.nav[key] = self.nav_button(nav, key, compact=True)
         self.button(self.rail, "Datenbank sichern", self.backup, bg=ACTIVE, fg=WHITE).pack(fill="x", padx=16, pady=(4, 8))
-        self.text(self.rail, "●  Lokal  ·  Windows 1.28", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
+        self.text(self.rail, "●  Lokal  ·  Windows 1.29", 9, "normal", DARK, "#a8c7c3").pack(anchor="w", padx=18, pady=(0, 12))
 
         workspace = tk.Frame(self, bg=BG)
         workspace.pack(fill="both", expand=True)
@@ -393,6 +393,9 @@ class MagMate(tk.Tk):
                         self.toggle_stock_details).pack(side="left", padx=(7, 0))
         self.search_box.bind("<KeyRelease>", lambda _: self.update_stock_table())
         self.categories.bind("<<ComboboxSelected>>", lambda _: self.update_stock_table())
+        if not is_reorder:
+            self.stock_action_bar = self.card(self.content)
+            self.stock_action_bar.pack(side="bottom", fill="x", pady=(8, 0))
         content = tk.Frame(self.content, bg=BG)
         content.pack(fill="both", expand=True)
         shell = self.card(content)
@@ -403,14 +406,23 @@ class MagMate(tk.Tk):
             columns = [("article","Artikel / Variante",128), ("qty","Gesamt",66),
                        ("ordered","Unterwegs",90), ("action","Vorschlag",88)]
         else:
-            columns = [("article","Artikel",150), ("category","Kategorie",90),
-                       ("location","Lagerort",192), ("local","Menge hier",89), ("total","Gesamt",74), ("status","Status",86)]
+            columns = [("article","Artikel",140), ("category","Kategorie",83),
+                       ("location","Lagerort",160), ("local","Menge hier",82), ("total","Gesamt",65), ("status","Status",82)]
         table = self.make_table(shell, columns, (), on_open=self.show_stock if is_reorder else None)
         if is_reorder:
             self.reorder_columns = columns
             for key, _, _ in columns:
                 table.tree.heading(key, command=lambda field=key: self.sort_reorder(field))
         if not is_reorder:
+            self.style.configure("Stock.Treeview", background=WHITE, fieldbackground=WHITE,
+                                 rowheight=32, borderwidth=0)
+            self.style.configure("Stock.Treeview.Heading", background="#f0f5f2",
+                                 padding=(7, 8), relief="flat")
+            table.tree.configure(style="Stock.Treeview")
+            table.tree.tag_configure("even", background=WHITE)
+            for column in ("local", "total"):
+                table.tree.column(column, anchor="e", stretch=False)
+                table.tree.heading(column, anchor="e")
             table.tree.pack_forget()
             vertical = next(widget for widget in table.winfo_children() if isinstance(widget, ttk.Scrollbar))
             vertical.pack_forget()
@@ -536,8 +548,8 @@ class MagMate(tk.Tk):
                 arrow = (" ▼" if descending else " ▲") if key == field else ""
                 self.stock_tree.heading(key, text=title + arrow)
                 if key in ("article", "category", "location", "status"):
-                    width = max((face.measure(record[1][index]) + 16 for record in records), default=minimum)
-                    self.stock_tree.column(key, minwidth=max(minimum, width))
+                    width = min(300, max((face.measure(record[1][index]) + 16 for record in records), default=minimum))
+                    self.stock_tree.column(key, width=max(minimum, width))
             shown_totals = set()
             for index, (key, values, tag) in enumerate(records):
                 variant_id = self.stock_rows[key][0]
@@ -572,6 +584,32 @@ class MagMate(tk.Tk):
             self.stock_count.set("Keine passenden Varianten.")
         self.stock_selection()
 
+    def stock_actions(self, item, place_id):
+        bar = self.stock_action_bar
+        for child in bar.winfo_children():
+            child.destroy()
+        summary = tk.Frame(bar, bg=WHITE)
+        summary.pack(side="left", fill="x", expand=True, padx=10, pady=6)
+        if item is None:
+            self.text(summary, "Kein passender Artikel ausgewählt.", bg=WHITE, fg=MUTED).pack(anchor="w")
+            return
+        self.text(summary, f'{item["name"]} · {item["label"]}', 12, "bold", WHITE,
+                  wraplength=310).pack(anchor="w")
+        place = next((p for p in self.store.locations(item["id"]) if p["id"] == place_id), None)
+        caption = f'{self.place_display(place)} · {place["quantity"]} hier' if place else "Noch kein Lagerort zugeordnet"
+        self.text(summary, caption, 10, bg=WHITE, fg=MUTED, wraplength=310).pack(anchor="w")
+        actions = tk.Frame(bar, bg=WHITE)
+        actions.pack(side="right", padx=8, pady=6)
+        if item["archived"]:
+            self.text(actions, "Archiviert", bg=WHITE, fg=MUTED).pack()
+            return
+        take = self.button(actions, "Entnahme", lambda: self.booking(item, "Entnahme", fixed_place=place_id),
+                           GREEN, WHITE)
+        take.pack(side="left", padx=(0, 5))
+        if not place or not place["quantity"]:
+            take.configure(state="disabled")
+        self.button(actions, "Zugang", lambda: self.booking(item, "Zugang", fixed_place=place_id)).pack(side="left")
+
     def stock_selection(self, _=None):
         selection = self.stock_tree.selection()
         variant_id, place_id = self.stock_rows.get(selection[0], (None, None)) if selection else (None, None)
@@ -580,6 +618,7 @@ class MagMate(tk.Tk):
         if self.current == "Lager":
             self.stock_selected_place = place_id
             self.selected_place = place_id
+            self.stock_actions(row, place_id)
         if self.current == "Lager" and not self.stock_details:
             return
         for child in self.detail.winfo_children():
@@ -1149,11 +1188,13 @@ class MagMate(tk.Tk):
             choices[title] = place["id"]
         return choices
 
-    def booking(self, item, kind):
+    def booking(self, item, kind, *, fixed_place=None):
         assigned = {p["id"]: p["quantity"] for p in self.store.locations(item["id"])}
         choices = self.place_choices(self.store.places(), assigned)
         if kind == "Entnahme":
             choices = {name: place_id for name, place_id in choices.items() if assigned.get(place_id, 0) > 0}
+        if fixed_place is not None:
+            choices = {name: key for name, key in choices.items() if key == fixed_place}
         if not choices:
             messagebox.showinfo(kind, "An keinem Lagerplatz ist Bestand verfügbar.", parent=self)
             return
@@ -1162,8 +1203,11 @@ class MagMate(tk.Tk):
         def save():
             if place.get() not in choices:
                 raise ValueError("Bitte einen Lagerplatz auswählen.")
-            balance = self.store.book(item["id"], kind, amount.get(), note.get(), choices[place.get()])
+            target = choices[place.get()]
+            balance = self.store.book(item["id"], kind, amount.get(), note.get(), target)
             self.selected_id = item["id"]
+            if self.current == "Lager":
+                self.stock_selected_place = target
             self.render()
             self.notice.set(f"{kind} gebucht · Gesamtbestand {balance}")
         window, form = self.dialog(kind, f'{item["name"]} · {item["label"]}  |  Gesamtbestand {item["quantity"]}', "Buchen", save)
